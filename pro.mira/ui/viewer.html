@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>多 Agent 协同视图</title>
+  <title>多 Agent 项目总览</title>
   <style>
     :root {
       --bg: var(--background, #f8fafc);
@@ -15,7 +15,7 @@
       --brand: var(--primary, #2563eb);
       --brand-fg: var(--primary-foreground, #ffffff);
       --sec: var(--secondary, #eef2ff);
-      --acc: var(--accent, #e0e7ff);
+      --acc: var(--accent, #dbeafe);
       --danger: var(--destructive, #dc2626);
       --ok: #16a34a;
       --warn: #d97706;
@@ -37,25 +37,49 @@
     .title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .doc-pill {
       display: inline-flex; align-items: center; gap: 5px;
-      padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
-      background: var(--sec); color: var(--brand); border: 1px solid var(--line);
+      padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 650;
+      background: var(--sec); color: var(--brand); border: 1px solid rgba(37,99,235,.22);
       white-space: nowrap;
     }
     .doc-name { font-weight: 650; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .btn {
       display: inline-flex; align-items: center; gap: 5px;
-      padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 550;
+      padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 600;
       border: 1px solid var(--line); background: var(--surface); color: var(--fg);
-      cursor: pointer; transition: background .15s, border-color .15s, opacity .15s;
+      cursor: pointer; transition: background .15s, border-color .15s;
     }
     .btn:hover { background: var(--muted-bg); }
-    .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
-    .btn.primary:hover { opacity: 0.92; }
-    .btn.ok { background: rgba(22,163,74,.12); color: var(--ok); border-color: rgba(22,163,74,.32); }
-    .btn.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
+    .health-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 650;
+      border: 1px solid var(--line); background: var(--muted-bg); color: var(--fg);
+      cursor: pointer; transition: opacity .15s;
+    }
+    .health-pill:hover { opacity: .9; }
+    .health-pill.ok { background: rgba(22,163,74,.11); color: var(--ok); border-color: rgba(22,163,74,.32); }
+    .health-pill.warn { background: rgba(217,119,6,.11); color: var(--warn); border-color: rgba(217,119,6,.34); }
+    .health-pill.fail { background: rgba(220,38,38,.11); color: var(--danger); border-color: rgba(220,38,38,.34); }
+    .health-drawer {
+      display: none; border-bottom: 1px solid var(--line); background: var(--surface);
+      padding: 12px 18px;
+    }
+    .health-drawer.open { display: block; }
+    .health-grid {
+      max-width: 1060px; margin: 0 auto;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px;
+    }
+    .health-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 999px; margin-top: 6px; flex-shrink: 0; }
+    .dot.pass { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.fail { background: var(--danger); }
+    .code { font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--muted-fg); margin-right: 4px; }
     .main { flex: 1; overflow: auto; padding: 16px 18px 28px; }
-    .container { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .container { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
     .card {
       background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
       padding: 14px 16px;
@@ -66,87 +90,81 @@
     }
     .card-title { font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
     .sub { font-size: 12px; color: var(--muted-fg); }
-    .tldr-box {
-      border-left: 3.5px solid var(--brand); background: var(--sec);
-      border-radius: 0 9px 9px 0; padding: 11px 14px;
-    }
-    .tldr-box ul { margin: 4px 0 0; padding-left: 18px; }
-    .tldr-box li { margin: 3px 0; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
     .kpi {
       background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
     }
     .kpi .label { font-size: 11.5px; color: var(--muted-fg); }
-    .kpi .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
-    .progress-track { height: 7px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; margin-top: 8px; }
-    .progress-fill { height: 100%; background: var(--brand); border-radius: 999px; transition: width .25s ease; }
+    .kpi .val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+    .kpi.ok .val { color: var(--ok); }
+    .kpi.warn .val { color: var(--warn); }
+    .kpi.brand .val { color: var(--brand); }
+    .progress-wrap { margin-top: 10px; }
+    .progress-meta { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted-fg); margin-bottom: 5px; }
+    .progress-track { height: 8px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, #2563eb, #16a34a); border-radius: 999px; transition: width .25s ease; }
     .chip-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
     .chip {
       display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
-      border-radius: 999px; font-size: 11.5px; font-weight: 550;
+      border-radius: 999px; font-size: 11.5px; font-weight: 600;
       border: 1px solid var(--line); background: var(--muted-bg); color: var(--fg);
+      white-space: nowrap;
     }
     .chip.ok { background: rgba(22,163,74,.12); color: var(--ok); border-color: rgba(22,163,74,.32); }
     .chip.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
     .chip.danger { background: rgba(220,38,38,.12); color: var(--danger); border-color: rgba(220,38,38,.32); }
     .chip.brand { background: var(--sec); color: var(--brand); border-color: rgba(37,99,235,.28); }
+    .tldr-box {
+      border-left: 3.5px solid var(--brand); background: var(--sec);
+      border-radius: 0 10px 10px 0; padding: 12px 15px;
+    }
+    .tldr-box ul { margin: 6px 0 0; padding-left: 18px; }
+    .tldr-box li { margin: 3px 0; }
+    .blocker-banner {
+      display: flex; align-items: flex-start; gap: 9px;
+      padding: 10px 13px; border-radius: 9px; margin-bottom: 10px;
+      background: rgba(220,38,38,.09); border: 1px solid rgba(220,38,38,.36); color: var(--danger);
+      font-weight: 600; font-size: 12.5px;
+    }
     .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; }
     .filter-btn {
-      padding: 3px 9px; border-radius: 999px; font-size: 11.5px;
-      border: 1px solid var(--line); background: transparent; color: var(--muted-fg); cursor: pointer;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid var(--line); background: var(--surface); color: var(--muted-fg); cursor: pointer;
     }
+    .filter-btn:hover { background: var(--muted-bg); }
     .filter-btn.active { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-    th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-weight: 600; color: var(--muted-fg); font-size: 11.5px; background: var(--muted-bg); }
-    .kanban-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 9px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 650; color: var(--muted-fg); font-size: 11.5px; background: var(--muted-bg); white-space: nowrap; }
+    .kanban-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 9px; }
     .kanban-item {
       border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
       background: var(--bg); display: flex; flex-direction: column; gap: 5px;
-      transition: border-color .15s;
     }
-    .kanban-item.clickable { cursor: pointer; }
-    .kanban-item.clickable:hover { border-color: var(--brand); }
-    .kanban-item.done { opacity: 0.78; }
-    .kanban-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; }
+    .kanban-item.done { opacity: 0.82; }
+    .kanban-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 650; font-size: 12.5px; }
     .link-btn {
       display: inline-flex; align-items: center; gap: 4px;
-      padding: 3px 8px; border-radius: 6px; font-size: 12px;
+      padding: 3px 9px; border-radius: 6px; font-size: 12px; font-weight: 550;
       border: 1px solid var(--line); background: var(--muted-bg); color: var(--brand);
       cursor: pointer; text-decoration: none;
     }
     .link-btn:hover { background: var(--acc); }
-    .gate-banner {
-      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-      padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); flex-wrap: wrap;
-    }
-    .gate-banner.ok { background: rgba(22,163,74,.09); border-color: rgba(22,163,74,.35); }
-    .gate-banner.warn { background: rgba(217,119,6,.09); border-color: rgba(217,119,6,.35); }
-    .gate-banner.danger { background: rgba(220,38,38,.09); border-color: rgba(220,38,38,.35); }
-    .gate-banner.info { background: var(--sec); border-color: rgba(37,99,235,.28); }
-    .prompt-box {
-      background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px;
-      padding: 10px 12px; font-family: var(--mono); font-size: 12px;
-      white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto;
-    }
-    .lock-card {
-      border-left: 3.5px solid var(--warn); background: rgba(217,119,6,.05);
-    }
-    .timeline { display: flex; flex-direction: column; gap: 12px; }
-    .tl-card {
-      border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px; background: var(--surface);
-      border-left: 3.5px solid var(--brand);
-    }
-    .tl-card.warn { border-left-color: var(--warn); }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .bullet-list { margin: 6px 0 0; padding-left: 18px; }
+    .bullet-list li { margin: 4px 0; }
     .raw-pre {
       margin: 0; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line);
       background: var(--surface); font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
       white-space: pre-wrap; word-break: break-word;
     }
-    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
-    .bullet-list { margin: 0; padding-left: 18px; }
-    .bullet-list li { margin: 4px 0; }
-    .empty { color: var(--muted-fg); font-size: 12.5px; padding: 10px 0; }
+    .empty { color: var(--muted-fg); font-size: 12.5px; padding: 8px 0; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 9px; }
+    .meta-item {
+      background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px;
+    }
+    .meta-item .k { font-size: 11px; color: var(--muted-fg); font-weight: 600; }
+    .meta-item .v { font-size: 12.5px; font-weight: 600; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -154,46 +172,43 @@
     <div class="topbar">
       <div class="title-group">
         <span class="doc-pill" id="docTypeBadge">加载中…</span>
-        <span class="doc-name" id="docName">多 Agent 协同视图</span>
+        <span class="doc-name" id="docName">多 Agent 项目总览</span>
       </div>
-      <div class="actions" id="topActions">
-        <button class="btn" id="btnToggleRaw">查看原文</button>
+      <div class="actions">
+        <button class="health-pill" id="btnHealthBadge" type="button">体检解析中…</button>
+        <button class="btn" id="btnToggleRaw" type="button">查看原文</button>
       </div>
+    </div>
+    <div class="health-drawer" id="healthDrawer">
+      <div class="health-grid" id="healthGrid"></div>
     </div>
     <div class="main">
       <div class="container" id="root">
-        <div class="card"><div class="empty">正在解析协同文档…</div></div>
+        <div class="card"><div class="empty">正在解析项目总览文档…</div></div>
       </div>
     </div>
   </div>
 
   <script>
     (function () {
-      var FAMILY_RULES = [
-        ['Cognition', ['cognition', 'swe-2', 'swe2', 'devin']],
-        ['DeepSeek', ['deepseek']],
-        ['Google', ['google', 'gemini', 'antigravity']],
-        ['OpenAI', ['openai', 'codex', 'gpt-', 'gpt4', 'gpt5', 'gpt6', 'o1-', 'o3-', 'o4-']],
-        ['Anthropic', ['anthropic', 'claude']],
-        ['GLM', ['glm', 'zhipu', '智谱', 'zcode']],
-        ['Moonshot', ['kimi', 'moonshot']],
-        ['Alibaba', ['qwen', '通义', 'alibaba']],
-        ['xAI', ['grok', 'xai']],
-        ['MiniMax', ['minimax']],
-        ['Xiaomi', ['mimo', 'xiaomi']],
-        ['Mistral', ['mistral', 'mixtral']],
-        ['Meta', ['llama', 'meta-llama']],
-        ['Cohere', ['cohere', 'command-r']]
-      ];
-      var UNKNOWN_TOKENS = { unknown:1, unk:1, '未知':1, tbd:1, none:1, 'null':1, 'n/a':1, na:1, '?':1 };
-      var PLACEHOLDER_TOKENS = { '待填':1, '空':1, '-':1, '--':1, '':1 };
-      var NON_REVIEW = ['⬜','⏳','🔵','✅','⛔','🗄️','🟠','可派','执行中','待收口','已收口','退回','作废','待裁定'];
+      var state = {
+        name: '',
+        path: '',
+        text: '',
+        size: null,
+        rawMode: false,
+        healthOpen: false,
+        decFilter: 'ALL',
+        cardFilter: 'all',
+        docType: 'unknown'
+      };
 
-      var state = { name: '', text: '', rawMode: false, decFilter: 'ALL', docType: 'unknown' };
       var rootEl = document.getElementById('root');
       var badgeEl = document.getElementById('docTypeBadge');
       var nameEl = document.getElementById('docName');
-      var topActionsEl = document.getElementById('topActions');
+      var btnHealth = document.getElementById('btnHealthBadge');
+      var drawerEl = document.getElementById('healthDrawer');
+      var healthGridEl = document.getElementById('healthGrid');
       var btnToggleRaw = document.getElementById('btnToggleRaw');
 
       function hasSpace() { return typeof window.space !== 'undefined' && window.space && window.space.artifact; }
@@ -203,94 +218,40 @@
         }
       }
       function openRel(rel) {
+        var clean = String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '');
+        if (!clean) return;
         if (hasSpace() && window.space.ui && window.space.ui.openFile) {
-          window.space.ui.openFile(rel).catch(function () { toast('未找到文件：' + rel); });
+          window.space.ui.openFile(clean).catch(function () { toast('未找到文件：' + clean); });
         } else {
-          toast('目标文件：' + rel);
+          toast('目标文件：' + clean);
         }
       }
-      function copyText(txt, label) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { toast('已复制 ' + label); }).catch(function () { fallbackCopy(txt, label); });
-        } else { fallbackCopy(txt, label); }
-      }
-      function fallbackCopy(txt, label) {
-        var ta = document.createElement('textarea');
-        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); toast('已复制 ' + label); } catch (e) {}
-        document.body.removeChild(ta);
-      }
-
-      function stripFencesAndComments(text) {
-        var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
-        var out = [], inFence = false, fenceChar = '', fenceLen = 0, inComment = false;
-        for (var i = 0; i < lines.length; i++) {
-          var line = lines[i];
-          if (!inComment) {
-            var m = line.match(/^\s*(`{3,}|~{3,})/);
-            if (m) {
-              if (!inFence) { inFence = true; fenceChar = m[1][0]; fenceLen = m[1].length; out.push(''); continue; }
-              else if (m[1][0] === fenceChar && m[1].length >= fenceLen && /^\s*(`+|~+)\s*$/.test(line)) { inFence = false; out.push(''); continue; }
-            }
-            if (inFence) { out.push(''); continue; }
-          }
-          var clean = '', pos = 0;
-          while (pos < line.length) {
-            if (inComment) {
-              var end = line.indexOf('-->', pos);
-              if (end === -1) pos = line.length; else { inComment = false; pos = end + 3; }
-            } else {
-              var start = line.indexOf('<!--', pos);
-              if (start === -1) { clean += line.slice(pos); pos = line.length; }
-              else { clean += line.slice(pos, start); inComment = true; pos = start + 4; }
-            }
-          }
-          out.push(clean);
+      function resolveRelativeToCurrent(target) {
+        var clean = String(target || '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
+        if (!clean) return '';
+        var cur = String(state.path || state.name || '').replace(/\\/g, '/');
+        var idx = cur.lastIndexOf('/');
+        if (idx !== -1) {
+          var dir = cur.slice(0, idx);
+          if (clean.indexOf(dir + '/') === 0) return clean;
+          return dir + '/' + clean;
         }
-        return out.join('\n');
+        if (/^任务卡\//.test(clean)) return '文档/' + clean;
+        return clean;
       }
-
-      function detectFamilies(rawText) {
-        var text = String(rawText || '').trim();
-        var fams = [], seen = {}, hasUnknown = false;
-        if (!text) return { families: [], hasUnknown: false };
-        var fm = text.match(/家族\s*[:：]?\s*(?:【([^】]+)】|\[([^\]]+)\]|([^\s｜|；;，,）)]+))/);
-        var target = fm ? (fm[1] || fm[2] || fm[3] || '') : text;
-        var tokens = target.split(/[+/／、,，|｜&\s]+/).filter(Boolean);
-        for (var i = 0; i < tokens.length; i++) {
-          var low = tokens[i].toLowerCase();
-          if (PLACEHOLDER_TOKENS[low]) continue;
-          if (UNKNOWN_TOKENS[low]) { hasUnknown = true; continue; }
-          for (var j = 0; j < FAMILY_RULES.length; j++) {
-            var fn = FAMILY_RULES[j][0], keys = FAMILY_RULES[j][1];
-            for (var k = 0; k < keys.length; k++) {
-              if (low.indexOf(keys[k]) !== -1 && !seen[fn]) { seen[fn] = 1; fams.push(fn); }
-            }
-          }
+      function resolveFromLineRoot(target) {
+        var clean = String(target || '').replace(/\\/g, '/').replace(/^\.\//, '').trim();
+        if (!clean) return '';
+        var cur = String(state.path || state.name || '').replace(/\\/g, '/');
+        var idx = cur.lastIndexOf('/');
+        if (idx === -1) return clean;
+        var dir = cur.slice(0, idx);
+        if (dir === '文档') return clean;
+        if (/\/文档$/.test(dir)) {
+          var lineRoot = dir.slice(0, -3);
+          return lineRoot ? (lineRoot + '/' + clean) : clean;
         }
-        if (fams.length === 0) {
-          var lowFull = text.toLowerCase();
-          for (var a = 0; a < FAMILY_RULES.length; a++) {
-            var fName = FAMILY_RULES[a][0], fKeys = FAMILY_RULES[a][1];
-            for (var b = 0; b < fKeys.length; b++) {
-              if (lowFull.indexOf(fKeys[b]) !== -1 && !seen[fName]) { seen[fName] = 1; fams.push(fName); }
-            }
-          }
-          if (/\bunknown\b/i.test(text) || /家族[：:\s【\[]*未知/i.test(text)) hasUnknown = true;
-        }
-        return { families: fams, hasUnknown: hasUnknown };
-      }
-
-      function classifyDoc(name, text) {
-        var base = String(name || '').split(/[\\/]/).pop() || '';
-        if (/^ROOT_AGENTS\.md$/i.test(base) || /Scope\s*[:：]\s*index/i.test(text)) return 'root_agents';
-        if (/^AGENTS\.md$/i.test(base)) return 'agents';
-        if (/^STATUS\.md$/i.test(base)) return 'status';
-        if (/^任务卡_README\.md$/i.test(base)) return 'card_index';
-        if (/^T\d+.*\.md$/i.test(base) || /^#{1,2}\s*T\d+/m.test(text) || /##\s*进度回写/.test(text)) return 'task_card';
-        if (/##\s*3\.5\s*决策登记表/.test(text)) return 'agents';
-        return 'unknown';
+        return dir + '/' + clean;
       }
 
       function el(tag, cls, text) {
@@ -300,12 +261,61 @@
         return node;
       }
 
-      function extractSection(text, headingRegex) {
+      function stripFencesOnly(text) {
         var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+        var out = [], inFence = false, ch = '', flen = 0;
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i];
+          var m = line.match(/^\s*(`{3,}|~{3,})/);
+          if (m) {
+            if (!inFence) { inFence = true; ch = m[1][0]; flen = m[1].length; continue; }
+            if (m[1][0] === ch && m[1].length >= flen && /^\s*(`+|~+)\s*$/.test(line)) { inFence = false; continue; }
+          }
+          if (inFence) continue;
+          out.push(line);
+        }
+        return out.join('\n');
+      }
+
+      function stripFencesAndComments(text) {
+        var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+        var out = [], inFence = false, ch = '', flen = 0, inC = false;
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i];
+          if (!inC) {
+            var m = line.match(/^\s*(`{3,}|~{3,})/);
+            if (m) {
+              if (!inFence) { inFence = true; ch = m[1][0]; flen = m[1].length; continue; }
+              if (m[1][0] === ch && m[1].length >= flen && /^\s*(`+|~+)\s*$/.test(line)) { inFence = false; continue; }
+            }
+            if (inFence) { continue; }
+          }
+          var clean = '', pos = 0, touchedComment = inC;
+          while (pos < line.length) {
+            if (inC) {
+              touchedComment = true;
+              var e = line.indexOf('-->', pos);
+              if (e === -1) pos = line.length; else { inC = false; pos = e + 3; }
+            } else {
+              var s = line.indexOf('<!--', pos);
+              if (s === -1) { clean += line.slice(pos); pos = line.length; }
+              else { touchedComment = true; clean += line.slice(pos, s); inC = true; pos = s + 4; }
+            }
+          }
+          if (touchedComment && clean.trim().length === 0) {
+            continue;
+          }
+          out.push(clean);
+        }
+        return out.join('\n');
+      }
+
+      function extractSection(cleanText, headingRegex) {
+        var lines = String(cleanText || '').split('\n');
         var start = -1, level = 2;
         for (var i = 0; i < lines.length; i++) {
           var m = lines[i].match(/^(#{1,6})\s+(.*)$/);
-          if (m && headingRegex.test(m[2])) { start = i + 1; level = m[1].length; break; }
+          if (m && headingRegex.test(m[2].trim())) { start = i + 1; level = m[1].length; break; }
         }
         if (start === -1) return '';
         var buf = [];
@@ -317,151 +327,465 @@
         return buf.join('\n').trim();
       }
 
-      function parseMarkdownTable(sectionText) {
-        var lines = String(sectionText || '').split('\n').map(function (l) { return l.trim(); });
-        var rows = [];
-        var headers = null;
-        for (var i = 0; i < lines.length; i++) {
-          if (!/^\|.*\|$/.test(lines[i])) continue;
-          var cells = lines[i].slice(1, -1).split('|').map(function (c) { return c.trim(); });
-          if (cells.every(function (c) { return /^:?-{2,}:?$/.test(c); })) continue;
-          if (!headers) headers = cells; else rows.push(cells);
+      function splitTableCells(row) {
+        var tokens = row.slice(1, -1).split(/(`+|\\\||\|)/);
+        var cells = [];
+        var cell = '';
+        for (var i = 0; i < tokens.length; i++) {
+          var token = tokens[i];
+          // Only an equal-length closing run protects pipes inside code.
+          if (token[0] === '`') {
+            var end = tokens.indexOf(token, i + 1);
+            if (end !== -1) {
+              cell += tokens.slice(i, end + 1).join('');
+              i = end;
+              continue;
+            }
+          }
+          if (token === '|') {
+            cells.push(cell.trim());
+            cell = '';
+          } else {
+            cell += token === '\\|' ? '|' : token;
+          }
         }
-        return { headers: headers || [], rows: rows };
+        cells.push(cell.trim());
+        return cells;
       }
 
-      function renderAgents(text) {
-        var clean = stripFencesAndComments(text);
-        var bytes = new TextEncoder().encode(text).length;
+      function parseMarkdownTable(sectionText) {
+        var lines = String(sectionText || '').split('\n').map(function (l) { return l.trim(); });
+        var headers = null, rows = [], ended = false, splitRows = 0;
+        for (var i = 0; i < lines.length; i++) {
+          if (!/^\|.*\|$/.test(lines[i])) {
+            if (headers && rows.length > 0) ended = true;
+            continue;
+          }
+          var cells = splitTableCells(lines[i]);
+          if (cells.every(function (c) { return /^:?-{2,}:?$/.test(c); })) continue;
+          if (ended) { splitRows++; continue; }
+          if (!headers) headers = cells; else rows.push(cells);
+        }
+        return { headers: headers || [], rows: rows, hasSplitTable: splitRows > 0, splitRows: splitRows };
+      }
+
+      function classifyDoc(name, cleanText) {
+        var base = String(name || '').split(/[\\/]/).pop() || '';
+        if (/^ROOT_AGENTS\.md$/i.test(base) || /Scope\s*[:：]\s*index\b/i.test(cleanText)) return 'root_agents';
+        if (/^任务卡_README\.md$/i.test(base)) return 'card_index';
+        if (/^AGENTS\.md$/i.test(base)) return 'agents';
+        if (/##\s*任务卡清单/.test(cleanText) && /\|\s*编号\s*\|/.test(cleanText)) return 'card_index';
+        if (/##\s*线目录索引/.test(cleanText) && /线级入口/.test(cleanText)) return 'root_agents';
+        if (/##\s*3\.5\s*决策登记表/.test(cleanText) || /##\s*4\.\s*下一步任务看板/.test(cleanText)) return 'agents';
+        return 'unknown';
+      }
+
+      function classifyStatus(statusText, isChecked) {
+        var s = String(statusText || '').trim();
+        if (s.indexOf('🗄') !== -1 || s.indexOf('作废') !== -1) return 'archived';
+        if (s.indexOf('✅') !== -1 || s.indexOf('已收口') !== -1) return 'done';
+        if (isChecked === true) return 'done';
+        if (s.indexOf('🟡') !== -1 || s.indexOf('待复核') !== -1) return 'waiting_review';
+        if (s.indexOf('🔵') !== -1 || s.indexOf('待收口') !== -1) return 'waiting_close';
+        if (s.indexOf('⏳') !== -1 || s.indexOf('执行中') !== -1) return 'in_progress';
+        if (s.indexOf('⛔') !== -1 || s.indexOf('退回') !== -1) return 'returned';
+        if (s.indexOf('🟠') !== -1 || s.indexOf('待裁定') !== -1) return 'pending_decision';
+        if (s.indexOf('⏸') !== -1 || s.indexOf('暂缓') !== -1) return 'paused';
+        if (s.indexOf('⬜') !== -1 || s.indexOf('可派') !== -1) return 'ready';
+        return 'other';
+      }
+
+      function chipClassForBucket(bucket) {
+        if (bucket === 'done') return 'chip ok';
+        if (bucket === 'waiting_review' || bucket === 'pending_decision') return 'chip warn';
+        if (bucket === 'returned') return 'chip danger';
+        if (bucket === 'in_progress' || bucket === 'ready' || bucket === 'waiting_close') return 'chip brand';
+        return 'chip';
+      }
+
+      function isPlaceholderText(text) {
+        return /【待填|【例[:：]|\[TODO\]|<TODO>/.test(String(text || ''));
+      }
+
+      function isSubstantiveBlocker(val) {
+        var cleaned = String(val || '').replace(/[*`]/g, '').replace(/[。.;；\s]+$/g, '').trim();
+        if (!cleaned || isPlaceholderText(cleaned)) return false;
+        var low = cleaned.toLowerCase();
+        var noneSet = { '无':1, '暂无':1, '没有':1, '无阻塞':1, none:1, nil:1, 'n/a':1, na:1, '-':1, '--':1, '—':1 };
+        return !noneSet[low];
+      }
+
+      function computeStats(items) {
+        var by = { done:0, waiting_review:0, waiting_close:0, in_progress:0, ready:0, returned:0, pending_decision:0, paused:0, archived:0, other:0 };
+        items.forEach(function (it) { by[it.bucket] = (by[it.bucket] || 0) + 1; });
+        var total = items.length;
+        var done = by.done;
+        var open = total - done - by.archived;
+        var pct = total ? Math.round((done / total) * 100) : 0;
+        return { total: total, done: done, open: open, archived: by.archived, pct: pct, by: by };
+      }
+
+      function extractLinkOrPath(cell) {
+        var raw = String(cell || '').trim();
+        var lm = raw.match(/\[([^\]]+)\]\(([^)]+)\)/);
+        if (lm) return { label: lm[1].replace(/`/g, '').trim(), path: lm[2].trim() };
+        var cm = raw.match(/`([^`]+)`/);
+        if (cm) return { label: cm[1].trim(), path: cm[1].trim() };
+        return { label: raw, path: raw };
+      }
+
+      var EMPTY_CELL_SET = { '':1, '-':1, '--':1, '—':1, '–':1, '无':1, none:1, nil:1, 'n/a':1, na:1 };
+
+      function extractDecisionIds(raw) {
+        var matches = String(raw || '').match(/\bD-\d+\b/gi) || [];
+        var out = [];
+        for (var i = 0; i < matches.length; i++) {
+          var norm = matches[i].toUpperCase();
+          if (out.indexOf(norm) === -1) out.push(norm);
+        }
+        return out;
+      }
+
+      function isEmptyCell(raw) {
+        return Boolean(EMPTY_CELL_SET[String(raw || '').replace(/[*`\s]/g, '').toLowerCase()]);
+      }
+
+      function renderStatusDistribution(stats) {
+        var defs = [
+          ['done', '✅ 已收口', 'chip ok'],
+          ['waiting_review', '🟡 待复核', 'chip warn'],
+          ['in_progress', '⏳ 执行中', 'chip brand'],
+          ['waiting_close', '🔵 待收口', 'chip brand'],
+          ['ready', '⬜ 可派', 'chip brand'],
+          ['returned', '⛔ 退回', 'chip danger'],
+          ['pending_decision', '🟠 待裁定', 'chip warn'],
+          ['paused', '⏸️ 暂缓', 'chip'],
+          ['archived', '🗄️ 作废', 'chip']
+        ];
+        var row = el('div', 'chip-row');
+        row.style.marginTop = '10px';
+        defs.forEach(function (d) {
+          var n = stats.by[d[0]] || 0;
+          if (n > 0) row.appendChild(el('span', d[2], d[1] + ' ' + n));
+        });
+        return row;
+      }
+
+      function renderHealthBar(checks) {
+        var pass = checks.filter(function (c) { return c.status === 'pass'; }).length;
+        var warn = checks.filter(function (c) { return c.status === 'warn'; }).length;
+        var fail = checks.filter(function (c) { return c.status === 'fail'; }).length;
+
+        var cls = fail > 0 ? 'health-pill fail' : (warn > 0 ? 'health-pill warn' : 'health-pill ok');
+        var label = fail > 0
+          ? ('❌ 体检 ' + fail + ' 阻断 · ' + pass + '/' + checks.length)
+          : (warn > 0 ? ('⚠️ 体检 ' + warn + ' 提醒 · ' + pass + '/' + checks.length) : ('✅ 体检 ' + pass + '/' + checks.length + ' 全部通过'));
+        btnHealth.className = cls;
+        btnHealth.textContent = label + (state.healthOpen ? ' ▲' : ' ▼');
+
+        drawerEl.className = 'health-drawer' + (state.healthOpen ? ' open' : '');
+        healthGridEl.innerHTML = '';
+        checks.forEach(function (c) {
+          var item = el('div', 'health-item');
+          item.appendChild(el('span', 'dot ' + c.status));
+          var col = el('div');
+          var top = el('div');
+          top.appendChild(el('span', 'code', c.code));
+          top.appendChild(el('span', '', c.title));
+          top.style.fontWeight = '600';
+          top.style.fontSize = '12px';
+          col.appendChild(top);
+          col.appendChild(el('div', 'sub', c.detail));
+          item.appendChild(col);
+          healthGridEl.appendChild(item);
+        });
+      }
+
+      function renderAgents(text, clean, bytes) {
         var todos = (clean.match(/【待填[^】]*】/g) || []).length;
 
-        // TL;DR
+        // TL;DR + Blocker
         var topBlock = clean.split(/\n##\s+1\./)[0] || '';
         var tldrLines = topBlock.split('\n').filter(function (l) { return /^>\s*-\s*/.test(l.trim()); }).map(function (l) {
-          return l.trim().replace(/^>\s*-\s*/, '').replace(/\*\*/g, '');
+          return l.trim().replace(/^>\s*-\s*/, '').replace(/\*\*/g, '').trim();
         });
+        var hasBlocker = false, blockerText = '';
+        tldrLines.forEach(function (ln) {
+          var bm = ln.match(/^(?:当前)?阻塞\s*[:：]\s*(.*)$/);
+          if (bm && isSubstantiveBlocker(bm[1])) { hasBlocker = true; blockerText = bm[1].trim(); }
+        });
+        var sec3 = extractSection(clean, /^3\.\s*现在在哪|^3\./);
+        if (!hasBlocker && sec3) {
+          var s3l = sec3.split('\n'), inBlk = false;
+          for (var i = 0; i < s3l.length; i++) {
+            if (/^-\s*\*{0,2}阻塞\*{0,2}/.test(s3l[i].trim())) {
+              inBlk = true;
+              var inlineM = s3l[i].match(/阻塞[^:：]*[:：]\s*(.+)$/);
+              if (inlineM && isSubstantiveBlocker(inlineM[1])) {
+                hasBlocker = true;
+                blockerText = inlineM[1].replace(/\*\*/g, '').trim();
+                break;
+              }
+              continue;
+            }
+            if (inBlk) {
+              if (/^-\s+/.test(s3l[i])) { inBlk = false; continue; }
+              var subM = s3l[i].match(/^\s+-\s+(.+)$/);
+              if (subM && isSubstantiveBlocker(subM[1])) { hasBlocker = true; blockerText = subM[1].replace(/\*\*/g, '').trim(); break; }
+            }
+          }
+        }
 
-        // Kanban
+        // Section 4 Kanban (filter template placeholder rows consistently across stats & UI)
         var sec4 = extractSection(clean, /^4\.\s*下一步任务看板|^4\./);
-        var boardLines = (sec4 || clean).match(/^- \[[ xX]\]\s+.+$/gm) || [];
-        var cards = boardLines.map(function (ln) {
-          var done = /^- \[[xX]\]/.test(ln);
-          var body = ln.replace(/^- \[[ xX]\]\s+/, '').replace(/\*\*/g, '');
-          var parts = body.split(/\s*——\s*/);
-          var idMatch = body.match(/\b(T\d+[a-z]?)\b/);
-          return { done: done, id: idMatch ? idMatch[1] : '', title: parts[0] || body, status: parts[1] || (done ? '✅已收口' : '进行中') };
+        var boardRaw = (sec4 || '').match(/^- \[[ xX]\]\s+.+$/gm) || [];
+        var allBoardCards = boardRaw.map(function (ln) {
+          var checked = /^- \[[xX]\]/.test(ln);
+          var body = ln.replace(/^- \[[ xX]\]\s+/, '').trim();
+          var heading = body.match(/^\*\*.*?\*\*\s*(?=——)/);
+          var sep = heading ? heading[0].length : body.lastIndexOf('——');
+          var titlePart = (sep < 0 ? body : body.slice(0, sep)).replace(/\*\*/g, '').trim();
+          var status = sep < 0 ? '' : body.slice(sep + 2).replace(/\*\*/g, '').trim();
+          var statusText = status || (checked ? '✅已收口' : '⬜可派');
+          var idM = titlePart.match(/\b(T\d+[a-z]?)\b/i);
+          var bucket = classifyStatus(statusText, checked);
+          return {
+            id: idM ? idM[1] : '',
+            title: titlePart.replace(/^T\d+[a-z]?\s+/i, ''),
+            status: statusText,
+            bucket: bucket,
+            checked: checked,
+            isPlaceholder: isPlaceholderText(ln) || /\bT[xyz]\b/i.test(titlePart)
+          };
         });
-        var doneCount = cards.filter(function (c) { return c.done; }).length;
-        var pct = cards.length ? Math.round((doneCount / cards.length) * 100) : 0;
+        var cards = allBoardCards.filter(function (c) { return !c.isPlaceholder; });
+        var boardTemplateCount = allBoardCards.length - cards.length;
+        var stats = computeStats(cards);
 
-        // Decisions
-        var sec35 = extractSection(clean, /^3\.5\s*决策登记表/);
+        // Section 3.5 Decisions (with bidirectional A013 chain validation)
+        var sec35 = extractSection(clean, /^3\.5\s*决策登记表|^3\.5\b/);
         var decTable = parseMarkdownTable(sec35);
-        var activeDecs = decTable.rows.filter(function (r) { return (r[1] || '').toUpperCase() === 'ACTIVE'; }).length;
+        var decHeaders = decTable.headers.map(function (h) { return h.replace(/[*`\s]/g, ''); });
+        var findDecCol = function (re, fb) {
+          for (var c = 0; c < decHeaders.length; c++) { if (re.test(decHeaders[c])) return c; }
+          return fb;
+        };
+        var dIdIdx = findDecCol(/^ID$/i, 0);
+        var dStIdx = findDecCol(/状态/, 1);
+        var dTitleIdx = findDecCol(/^决策/, 2);
+        var dValIdx = findDecCol(/取值|口径/, 3);
+        var dReasonIdx = findDecCol(/理由/, 4);
+        var dDateIdx = findDecCol(/日期/, 5);
+        var dReplacesIdx = findDecCol(/取代了谁/, -1);
+        var dReplacedByIdx = findDecCol(/被谁取代/, -1);
 
-        // KPIs
+        var seenIds = {}, dupIds = [], chainIssues = [], byDecId = {}, parsedDecs = [], activeDecs = 0, supDecs = 0, decTemplateCount = 0;
+        decTable.rows.forEach(function (r) {
+          var id = (r[dIdIdx] || '').replace(/[`*]/g, '').trim();
+          var title = (r[dTitleIdx] || '').replace(/`/g, '').trim();
+          if (!id || id.indexOf('【') === 0 || isPlaceholderText(id) || isPlaceholderText(title)) {
+            decTemplateCount++;
+            return;
+          }
+          var normId = id.toUpperCase();
+          var st = (r[dStIdx] || '').replace(/[`*]/g, '').trim().toUpperCase();
+          var val = (r[dValIdx] || '').replace(/`/g, '').trim();
+          var reason = (r[dReasonIdx] || '').replace(/`/g, '').trim();
+          var dt = (r[dDateIdx] || '').replace(/`/g, '').trim();
+          var rawRep = dReplacesIdx !== -1 ? (r[dReplacesIdx] || '').replace(/`/g, '').trim() : '';
+          var rawRepBy = dReplacedByIdx !== -1 ? (r[dReplacedByIdx] || '').replace(/`/g, '').trim() : '';
+          var repIds = extractDecisionIds(rawRep);
+          var repByIds = extractDecisionIds(rawRepBy);
+          if (/^D-\d+$/i.test(normId)) {
+            if (seenIds[normId] && dupIds.indexOf(normId) === -1) dupIds.push(normId);
+            seenIds[normId] = 1;
+          } else {
+            chainIssues.push('决策 ID 格式不规范（' + id + '，应为 D-xx）');
+          }
+          if (st === 'ACTIVE') activeDecs++;
+          if (st === 'SUPERSEDED') supDecs++;
+          var obj = { id: id, normId: normId, status: st, title: title, value: val, reason: reason, date: dt, replaces: rawRep, replacedBy: rawRepBy, replacesIds: repIds, replacedByIds: repByIds };
+          parsedDecs.push(obj);
+          if (/^D-\d+$/i.test(normId) && !byDecId[normId]) byDecId[normId] = obj;
+        });
+
+        if (dStIdx !== -1 && dReplacedByIdx !== -1) {
+          var reportedPairs = {};
+          parsedDecs.forEach(function (r) {
+            if (!r.normId) return;
+            if (r.status === 'SUPERSEDED' && r.replacedByIds.length === 0) {
+              chainIssues.push(r.id + ' 为 SUPERSEDED 但未填「被谁取代」');
+            } else if (r.status === 'ACTIVE' && !isEmptyCell(r.replacedBy)) {
+              chainIssues.push(r.id + ' 为 ACTIVE 但填了「被谁取代」');
+            }
+            if (dReplacesIdx !== -1) {
+              r.replacesIds.forEach(function (target) {
+                if (!byDecId[target]) return;
+                var tr = byDecId[target];
+                if (tr.status !== 'SUPERSEDED' || tr.replacedByIds.indexOf(r.normId) === -1) {
+                  reportedPairs[r.normId + '->' + target] = 1;
+                  chainIssues.push(r.id + '／' + tr.id + ' 单向取代断链');
+                }
+              });
+              if (r.status === 'SUPERSEDED') {
+                r.replacedByIds.forEach(function (newer) {
+                  if (!byDecId[newer] || reportedPairs[newer + '->' + r.normId]) return;
+                  var nr = byDecId[newer];
+                  if (nr.replacesIds.indexOf(r.normId) === -1) {
+                    reportedPairs[newer + '->' + r.normId] = 1;
+                    chainIssues.push(nr.id + '／' + r.id + ' 单向取代断链');
+                  }
+                });
+              }
+            }
+          });
+        }
+
+        // Health Checks (H004/H008/A001/A003/A013/A014)
+        var h004Ok = /TL;DR/i.test(topBlock) && !/【待填|\[TODO\]|<TODO>/i.test(topBlock) && tldrLines.length > 0;
+        var hasDecSec = /##\s*3\.5\s*决策登记表/.test(clean) || (sec35.length > 0 && decTable.headers.length > 0);
+        var a013Ok = dupIds.length === 0 && chainIssues.length === 0 && !decTable.hasSplitTable;
+        var a013Parts = [];
+        if (dupIds.length) a013Parts.push('重复 ID：' + dupIds.join(', '));
+        if (chainIssues.length) a013Parts = a013Parts.concat(chainIssues.slice(0, 3));
+        if (decTable.hasSplitTable) a013Parts.push('决策表存在空行分断（另有 ' + decTable.splitRows + ' 行未并入）');
+        var checks = [
+          { code: 'H004', title: 'TL;DR 速读区已填写', status: h004Ok ? 'pass' : 'fail', detail: h004Ok ? ('已填写 ' + tldrLines.length + ' 条要点') : '缺少 TL;DR 或含【待填】占位符' },
+          { code: 'H008', title: '§4 任务看板存在真实条目', status: cards.length > 0 ? 'pass' : 'fail', detail: cards.length > 0 ? ('共 ' + stats.total + ' 张卡，已收口 ' + stats.done + ' 张') : '看板为空或仅含占位示例行' },
+          { code: 'A001', title: '§3.5 决策登记表存在', status: hasDecSec ? 'pass' : 'warn', detail: hasDecSec ? (parsedDecs.length > 0 ? ('ACTIVE ' + activeDecs + ' / SUPERSEDED ' + supDecs) : '0 条已登记决策') : '未检测到 §3.5 决策登记表' },
+          { code: 'A003', title: '入口体积 ≤ 25 KB', status: bytes <= 25 * 1024 ? 'pass' : 'warn', detail: (bytes / 1024).toFixed(1) + ' KB（上限 25 KB）' },
+          { code: 'A013', title: '§3.5 决策 ID 无重复且取代链自洽', status: a013Ok ? 'pass' : 'warn', detail: a013Ok ? (parsedDecs.length > 0 ? ('已核验 ' + parsedDecs.length + ' 条决策') : '0 条已登记决策') : a013Parts.join('；') },
+          { code: 'A014', title: '剩余【待填】占位符巡检', status: todos === 0 ? 'pass' : 'warn', detail: todos === 0 ? '0 处未填占位符' : ('发现 ' + todos + ' 处【待填】') }
+        ];
+        renderHealthBar(checks);
+
+        // 1. KPI + Status Distribution + Progress Bar
         var kpiCard = el('div', 'card');
         var kpiGrid = el('div', 'kpi-grid');
-        var kpis = [
-          { label: '任务卡完成率', val: doneCount + ' / ' + cards.length + ' (' + pct + '%)' },
-          { label: '生效决策 (ACTIVE)', val: activeDecs + ' / ' + decTable.rows.length },
-          { label: '入口体积 (≤25KB)', val: (bytes / 1024).toFixed(1) + ' KB' },
-          { label: '未填占位符', val: todos === 0 ? '0 处' : todos + ' 处' }
-        ];
-        kpis.forEach(function (k) {
-          var box = el('div', 'kpi');
+        [
+          { label: '任务卡总数', val: String(stats.total), cls: '' },
+          { label: '已收口', val: stats.done + ' (' + stats.pct + '%)', cls: 'ok' },
+          { label: '未收口', val: String(stats.open), cls: stats.open > 0 ? 'brand' : '' },
+          { label: '待复核', val: String(stats.by.waiting_review), cls: stats.by.waiting_review > 0 ? 'warn' : '' },
+          { label: '生效决策 (ACTIVE)', val: activeDecs + ' / ' + parsedDecs.length, cls: '' }
+        ].forEach(function (k) {
+          var box = el('div', 'kpi ' + k.cls);
           box.appendChild(el('div', 'label', k.label));
           box.appendChild(el('div', 'val', k.val));
           kpiGrid.appendChild(box);
         });
         kpiCard.appendChild(kpiGrid);
+        var pWrap = el('div', 'progress-wrap');
+        var pMeta = el('div', 'progress-meta');
+        pMeta.appendChild(el('span', '', '总体完成进度'));
+        pMeta.appendChild(el('span', '', stats.done + ' / ' + stats.total + ' · ' + stats.pct + '%'));
+        pWrap.appendChild(pMeta);
         var track = el('div', 'progress-track');
         var fill = el('div', 'progress-fill');
-        fill.style.width = pct + '%';
+        fill.style.width = stats.pct + '%';
         track.appendChild(fill);
-        kpiCard.appendChild(track);
+        pWrap.appendChild(track);
+        kpiCard.appendChild(pWrap);
+        if (stats.total > 0) kpiCard.appendChild(renderStatusDistribution(stats));
         rootEl.appendChild(kpiCard);
 
-        // TL;DR Box
-        if (tldrLines.length > 0) {
-          var tldrCard = el('div', 'tldr-box');
-          tldrCard.appendChild(el('div', 'card-title', '⚡ TL;DR 进门速读'));
-          var ul = el('ul');
-          tldrLines.forEach(function (line) { ul.appendChild(el('li', '', line)); });
-          tldrCard.appendChild(ul);
-          rootEl.appendChild(tldrCard);
+        // 2. TL;DR with Blocker highlight
+        var tldrCard = el('div', 'tldr-box');
+        var tldrHd = el('div', 'card-hd');
+        tldrHd.style.marginBottom = '4px';
+        tldrHd.appendChild(el('div', 'card-title', '⚡ TL;DR 进门速读'));
+        tldrHd.appendChild(el('span', hasBlocker ? 'chip danger' : 'chip ok', hasBlocker ? '🚧 存在阻塞项' : '✅ 当前无阻塞'));
+        tldrCard.appendChild(tldrHd);
+        if (hasBlocker) {
+          tldrCard.appendChild(el('div', 'blocker-banner', '🚧 阻塞警报：' + blockerText));
         }
+        if (tldrLines.length > 0) {
+          var ul = el('ul');
+          tldrLines.forEach(function (ln) { ul.appendChild(el('li', '', ln)); });
+          tldrCard.appendChild(ul);
+        } else {
+          tldrCard.appendChild(el('div', 'empty', '暂未解析到 TL;DR 要点。'));
+        }
+        rootEl.appendChild(tldrCard);
 
-        // Section 4 Kanban
+        // 3. §4 Kanban with quick jump buttons
         var kbCard = el('div', 'card');
         var kbHd = el('div', 'card-hd');
-        kbHd.appendChild(el('div', 'card-title', '📋 §4 任务看板（' + doneCount + '/' + cards.length + '）'));
+        kbHd.appendChild(el('div', 'card-title', '📋 §4 下一步任务看板（' + stats.done + '/' + stats.total + '）'));
         var kbTools = el('div', 'chip-row');
-        var openReadme = el('button', 'link-btn', '打开 任务卡_README.md');
-        openReadme.addEventListener('click', function () { openRel('文档/任务卡_README.md'); });
-        var openStatus = el('button', 'link-btn', '打开 STATUS.md');
-        openStatus.addEventListener('click', function () { openRel('STATUS.md'); });
-        var openRules = el('button', 'link-btn', '打开 协作规矩.md');
-        openRules.addEventListener('click', function () { openRel('文档/协作规矩.md'); });
-        kbTools.appendChild(openStatus); kbTools.appendChild(openReadme); kbTools.appendChild(openRules);
+        [
+          ['打开 STATUS.md', 'STATUS.md'],
+          ['打开 任务卡_README.md', '文档/任务卡_README.md'],
+          ['打开 协作规矩.md', '文档/协作规矩.md']
+        ].forEach(function (lnk) {
+          var b = el('button', 'link-btn', lnk[0]);
+          b.type = 'button';
+          b.addEventListener('click', function () { openRel(resolveFromLineRoot(lnk[1])); });
+          kbTools.appendChild(b);
+        });
         kbHd.appendChild(kbTools);
         kbCard.appendChild(kbHd);
 
         if (cards.length === 0) {
-          kbCard.appendChild(el('div', 'empty', '暂未解析到任务看板条目。'));
+          kbCard.appendChild(el('div', 'empty', boardTemplateCount > 0 ? ('当前仅含 ' + boardTemplateCount + ' 条模板示例占位行（已自动过滤），新建真实任务卡后显示进度。') : '暂未解析到 §4 任务看板条目。'));
         } else {
           var grid = el('div', 'kanban-list');
           cards.forEach(function (c) {
-            var item = el('div', 'kanban-item' + (c.done ? ' done' : ''));
+            var item = el('div', 'kanban-item' + (c.bucket === 'done' ? ' done' : ''));
             var hd = el('div', 'kanban-head');
             hd.appendChild(el('span', '', c.id || '任务'));
-            var chipCls = c.done ? 'chip ok' : (c.status.indexOf('待复核') !== -1 ? 'chip warn' : 'chip brand');
-            hd.appendChild(el('span', chipCls, c.status));
+            hd.appendChild(el('span', chipClassForBucket(c.bucket), c.status));
             item.appendChild(hd);
-            item.appendChild(el('div', 'sub', c.title.replace(/^T\d+[a-z]?\s+/, '')));
+            item.appendChild(el('div', 'sub', c.title));
             grid.appendChild(item);
           });
           kbCard.appendChild(grid);
         }
         rootEl.appendChild(kbCard);
 
-        // Section 3.5 Decision Registry
+        // 4. §3.5 Decision Registry (ALL / ACTIVE / SUPERSEDED)
         var decCard = el('div', 'card');
         var decHd = el('div', 'card-hd');
         decHd.appendChild(el('div', 'card-title', '⚖️ §3.5 决策登记表（单一权威源）'));
         var fBar = el('div', 'filter-bar');
-        ['ALL', 'ACTIVE', 'SUPERSEDED'].forEach(function (f) {
-          var fb = el('button', 'filter-btn' + (state.decFilter === f ? ' active' : ''), f === 'ALL' ? '全部 (' + decTable.rows.length + ')' : f);
-          fb.addEventListener('click', function () { state.decFilter = f; render(); });
+        [
+          ['ALL', '全部 (' + parsedDecs.length + ')'],
+          ['ACTIVE', 'ACTIVE (' + activeDecs + ')'],
+          ['SUPERSEDED', 'SUPERSEDED (' + supDecs + ')']
+        ].forEach(function (f) {
+          var fb = el('button', 'filter-btn' + (state.decFilter === f[0] ? ' active' : ''), f[1]);
+          fb.type = 'button';
+          fb.addEventListener('click', function () { state.decFilter = f[0]; render(); });
           fBar.appendChild(fb);
         });
         decHd.appendChild(fBar);
         decCard.appendChild(decHd);
 
-        var filtered = decTable.rows.filter(function (r) {
+        var filteredDecs = parsedDecs.filter(function (r) {
           if (state.decFilter === 'ALL') return true;
-          return (r[1] || '').toUpperCase() === state.decFilter;
+          return r.status === state.decFilter;
         });
-        if (filtered.length === 0) {
-          decCard.appendChild(el('div', 'empty', '当前筛选条件下无决策记录。'));
+        if (filteredDecs.length === 0) {
+          decCard.appendChild(el('div', 'empty', (parsedDecs.length === 0 && decTemplateCount > 0)
+            ? ('当前仅含 ' + decTemplateCount + ' 条模板示例决策行（已自动过滤），登记真实决策后在此展示。')
+            : '当前筛选条件下无决策记录。'));
         } else {
           var tblWrap = el('div'); tblWrap.style.overflowX = 'auto';
           var tbl = el('table');
           var thead = el('thead'), trH = el('tr');
-          ['ID', '状态', '决策', '口径 / 理由', '日期'].forEach(function (h) { trH.appendChild(el('th', '', h)); });
+          ['ID', '状态', '决策', '取值/口径与理由', '日期'].forEach(function (h) { trH.appendChild(el('th', '', h)); });
           thead.appendChild(trH); tbl.appendChild(thead);
           var tbody = el('tbody');
-          filtered.forEach(function (r) {
+          filteredDecs.forEach(function (r) {
             var tr = el('tr');
-            tr.appendChild(el('td', '', r[0] || ''));
+            tr.appendChild(el('td', '', r.id));
             var tdS = el('td');
-            var st = (r[1] || '').toUpperCase();
-            tdS.appendChild(el('span', st === 'ACTIVE' ? 'chip ok' : 'chip warn', st || '—'));
+            tdS.appendChild(el('span', r.status === 'ACTIVE' ? 'chip ok' : 'chip warn', r.status || '—'));
             tr.appendChild(tdS);
-            tr.appendChild(el('td', '', (r[2] || '').replace(/`/g, '')));
-            var detail = [r[3], r[4]].filter(Boolean).join(' — ').replace(/`/g, '');
-            tr.appendChild(el('td', '', detail.length > 140 ? detail.slice(0, 140) + '…' : detail));
-            tr.appendChild(el('td', '', r[5] || ''));
+            tr.appendChild(el('td', '', r.title));
+            var detail = [r.value, r.reason].filter(Boolean).join(' — ');
+            tr.appendChild(el('td', '', detail.length > 150 ? detail.slice(0, 150) + '…' : detail));
+            tr.appendChild(el('td', '', r.date || ''));
             tbody.appendChild(tr);
           });
           tbl.appendChild(tbody); tblWrap.appendChild(tbl);
@@ -469,30 +793,32 @@
         }
         rootEl.appendChild(decCard);
 
-        // Section 5 Iron Rules & Section 3 Snapshot
+        // 5. §3 Snapshot & §5 Iron Rules
         var two = el('div', 'two-col');
-        var sec3 = extractSection(clean, /^3\.\s*现在在哪/);
         var s3Card = el('div', 'card');
         s3Card.appendChild(el('div', 'card-title', '🧭 §3 累计里程碑快照'));
-        var s3Bullets = sec3.split('\n').filter(function (l) { return /^-\s+/.test(l.trim()); }).slice(0, 6);
+        var s3Bullets = sec3.split('\n').filter(function (l) {
+          var t = l.trim();
+          return /^-\s+/.test(t) && !/^-\s*\*{0,2}阻塞/.test(t);
+        }).slice(0, 6);
         if (s3Bullets.length) {
           var ul3 = el('ul', 'bullet-list');
           s3Bullets.forEach(function (b) { ul3.appendChild(el('li', '', b.replace(/^-\s+/, '').replace(/\*\*/g, ''))); });
           s3Card.appendChild(ul3);
         } else {
-          s3Card.appendChild(el('div', 'empty', '暂无 §3 里程碑记录。'));
+          s3Card.appendChild(el('div', 'empty', '暂无 §3 里程碑快照。'));
         }
         two.appendChild(s3Card);
 
-        var sec5 = extractSection(clean, /^5\.\s*铁律/);
+        var sec5 = extractSection(clean, /^5\.\s*铁律|^5\./);
         var s5Card = el('div', 'card');
         s5Card.appendChild(el('div', 'card-title', '🛡️ §5 铁律与不可混用维度'));
         var s5Lines = sec5.split('\n').filter(function (l) { return /^(\s*\d+\.|\s*-)\s+/.test(l); }).slice(0, 8);
         if (s5Lines.length) {
           var ul5 = el('ul', 'bullet-list');
           s5Lines.forEach(function (b) {
-            var cleanLine = b.replace(/^\s*(\d+\.|-)\s+/, '').replace(/\*\*/g, '');
-            ul5.appendChild(el('li', '', cleanLine.length > 130 ? cleanLine.slice(0, 130) + '…' : cleanLine));
+            var cl = b.replace(/^\s*(\d+\.|-)\s+/, '').replace(/\*\*/g, '');
+            ul5.appendChild(el('li', '', cl.length > 135 ? cl.slice(0, 135) + '…' : cl));
           });
           s5Card.appendChild(ul5);
         } else {
@@ -502,267 +828,317 @@
         rootEl.appendChild(two);
       }
 
-      function renderTaskCard(text) {
-        var clean = stripFencesAndComments(text);
-        var titleMatch = clean.match(/^#\s+(.+)$/m);
-        var cardTitle = titleMatch ? titleMatch[1].trim() : state.name;
-        var prog = extractSection(clean, /^进度回写/);
-        var statusM = prog.match(/^-\s*状态\s*[:：][ \t]*(.*)$/m);
-        var execM = prog.match(/^-\s*执行方\s*[:：][ \t]*(.*)$/m);
-        var revM = prog.match(/^-\s*复核方\s*[:：][ \t]*(.*)$/m);
-        var closeM = prog.match(/^-\s*主控收口\s*[:：][ \t]*(.*)$/m);
-
-        var statusStr = statusM ? statusM[1].trim() : '未识别';
-        var execStr = execM ? execM[1].trim() : '';
-        var revStr = revM ? revM[1].trim() : '';
-        var closeStr = closeM ? closeM[1].trim() : '';
-
-        var execF = detectFamilies(execStr);
-        var revF = detectFamilies(revStr);
-        var overlap = execF.families.filter(function (f) { return revF.families.indexOf(f) !== -1; });
-        var isWaiting = statusStr.indexOf('🟡') !== -1 && statusStr.indexOf('待复核') !== -1 &&
-          !NON_REVIEW.some(function (mk) { return statusStr.indexOf(mk) !== -1; });
-
-        // Header meta
-        var metaQuotes = (clean.split(/\n##\s+/)[0] || '').split('\n').filter(function (l) { return /^>/.test(l.trim()); });
-
-        // Gate banner
-        var bannerCls = 'info', bannerTitle = '当前状态：' + statusStr, bannerDesc = '';
-        if (overlap.length > 0 || execF.hasUnknown || revF.hasUnknown) {
-          bannerCls = 'danger';
-          bannerTitle = '❌ 跨家族复核门控阻断';
-          bannerDesc = overlap.length > 0
-            ? '执行方与复核方家族重叠（' + overlap.join(' / ') + '），违反异家族独立复核红线。'
-            : '检测到 UNKNOWN / 未知模型家族，须如实登记具体模型与家族后方可放行。';
-        } else if (isWaiting && execF.families.length > 0) {
-          bannerCls = 'ok';
-          bannerTitle = '✅ 跨家族冷读复核门控就绪';
-          bannerDesc = '执行方家族 [' + execF.families.join(' + ') + ']，可点击右侧按钮一键开启零上下文新会话进行异家族独立复核。';
-        } else if (isWaiting) {
-          bannerCls = 'warn';
-          bannerTitle = '⚠️ 待复核但缺少执行方家族信息';
-          bannerDesc = '请在「- 执行方：」行补全模型与家族，避免同家族盲复核。';
-        } else if (statusStr.indexOf('✅') !== -1) {
-          bannerCls = 'ok';
-          bannerTitle = '✅ 任务卡已收口';
-          bannerDesc = closeStr || '已完成主控三查并同步入口。';
-        } else {
-          bannerDesc = '执行方家族：[' + (execF.families.join(' + ') || '待填') + ']　｜　复核方家族：[' + (revF.families.join(' + ') || '待填') + ']';
-        }
-
-        var banner = el('div', 'gate-banner ' + bannerCls);
-        var bLeft = el('div');
-        bLeft.appendChild(el('div', 'card-title', bannerTitle));
-        bLeft.appendChild(el('div', 'sub', bannerDesc));
-        banner.appendChild(bLeft);
-
-        var bRight = el('div', 'actions');
-        var btnExec = el('button', 'btn', '▶ 新会话执行');
-        btnExec.addEventListener('click', function () {
-          if (hasSpace() && window.space.artifact.handoff) {
-            window.space.artifact.handoff('handoff-execute', { card: cardTitle, status: statusStr });
-          } else { toast('请在 Mira 中触发「开新会话执行本卡」'); }
-        });
-        var btnRev = el('button', 'btn primary', '🔍 新会话冷读复核');
-        btnRev.addEventListener('click', function () {
-          if (hasSpace() && window.space.artifact.handoff) {
-            window.space.artifact.handoff('handoff-review', { card: cardTitle, execFamilies: execF.families });
-          } else { toast('请在 Mira 中触发「开新会话零上下文冷读复核」'); }
-        });
-        bRight.appendChild(btnExec); bRight.appendChild(btnRev);
-        banner.appendChild(bRight);
-        rootEl.appendChild(banner);
-
-        // Card Overview & Provenance
-        var ovCard = el('div', 'card');
-        var ovHd = el('div', 'card-hd');
-        ovHd.appendChild(el('div', 'card-title', cardTitle));
-        ovHd.appendChild(el('span', isWaiting ? 'chip warn' : (statusStr.indexOf('✅') !== -1 ? 'chip ok' : 'chip brand'), statusStr));
-        ovCard.appendChild(ovHd);
-        if (metaQuotes.length) {
-          var chips = el('div', 'chip-row');
-          metaQuotes.forEach(function (q) { chips.appendChild(el('span', 'chip', q.replace(/^>\s*/, ''))); });
-          ovCard.appendChild(chips);
-        }
-
-        var provGrid = el('div', 'two-col');
-        provGrid.style.marginTop = '12px';
-        var pExec = el('div', 'kpi');
-        pExec.appendChild(el('div', 'label', '执行方留痕 · 家族 [' + (execF.families.join(' + ') || '未填') + ']'));
-        var pExecVal = el('div', 'sub', execStr || '尚未回写'); pExecVal.style.color = 'var(--fg)'; pExecVal.style.marginTop = '4px';
-        pExec.appendChild(pExecVal);
-        provGrid.appendChild(pExec);
-
-        var pRev = el('div', 'kpi');
-        pRev.appendChild(el('div', 'label', '复核方留痕 · 家族 [' + (revF.families.join(' + ') || '未填') + ']'));
-        var pRevVal = el('div', 'sub', revStr || '尚未回写'); pRevVal.style.color = 'var(--fg)'; pRevVal.style.marginTop = '4px';
-        pRev.appendChild(pRevVal);
-        provGrid.appendChild(pRev);
-        ovCard.appendChild(provGrid);
-        rootEl.appendChild(ovCard);
-
-        // Locked sections (🔒)
-        var lockSections = [];
-        var rawLines = text.replace(/\r\n/g, '\n').split('\n');
-        for (var i = 0; i < rawLines.length; i++) {
-          var lm = rawLines[i].match(/^##\s+(.*🔒.*)$/);
-          if (lm) {
-            var body = [];
-            for (var j = i + 1; j < rawLines.length; j++) {
-              if (/^##\s+/.test(rawLines[j])) break;
-              body.push(rawLines[j]);
-            }
-            lockSections.push({ title: lm[1].trim(), body: body.join('\n').trim() });
+      function renderRootAgents(text, clean, bytes) {
+        var todos = (clean.match(/【待填[^】]*】/g) || []).length;
+        var secProj = extractSection(clean, /^当前课题/);
+        var proj = { name: '', stage: '', nextDep: '', blocker: '', hasBlocker: false };
+        secProj.split('\n').forEach(function (line) {
+          var ln = line.replace(/\*\*/g, '').trim();
+          var m;
+          if ((m = ln.match(/^-\s*课题名称\s*[:：]\s*(.*)$/))) proj.name = m[1].trim();
+          else if ((m = ln.match(/^-\s*当前阶段\s*[:：]\s*(.*)$/))) proj.stage = m[1].trim();
+          else if ((m = ln.match(/^-\s*下一步依赖\s*[:：]\s*(.*)$/))) proj.nextDep = m[1].trim();
+          else if ((m = ln.match(/^-\s*(?:跨线)?阻塞\s*[:：]\s*(.*)$/))) {
+            proj.blocker = m[1].trim();
+            proj.hasBlocker = isSubstantiveBlocker(m[1]);
           }
-        }
-        if (lockSections.length) {
-          var lCard = el('div', 'card lock-card');
-          lCard.appendChild(el('div', 'card-title', '🔒 锁定约束与判据（执行方只读不可改）'));
-          lockSections.forEach(function (ls) {
-            var subT = el('div', 'sub', ls.title); subT.style.fontWeight = '650'; subT.style.marginTop = '8px'; subT.style.color = 'var(--fg)';
-            lCard.appendChild(subT);
-            var pre = el('div', 'prompt-box', ls.body || '（空）'); pre.style.marginTop = '4px'; pre.style.maxHeight = '160px';
-            lCard.appendChild(pre);
-          });
-          rootEl.appendChild(lCard);
-        }
+        });
 
-        // Dual Prompts (📋)
-        var prompts = [];
-        for (var p = 0; p < rawLines.length; p++) {
-          var pm = rawLines[p].match(/^##\s+(📋.*)$/);
-          if (pm) {
-            var pBody = [];
-            for (var q = p + 1; q < rawLines.length; q++) {
-              if (/^##\s+/.test(rawLines[q]) || /^---\s*$/.test(rawLines[q])) break;
-              pBody.push(rawLines[q]);
-            }
-            var joined = pBody.join('\n').trim();
-            var fenceM = joined.match(/`{3,}[a-zA-Z]*\n([\s\S]*?)\n`{3,}/);
-            prompts.push({ title: pm[1].trim(), text: fenceM ? fenceM[1].trim() : joined });
-          }
-        }
-        if (prompts.length) {
-          var pWrap = el('div', 'two-col');
-          prompts.forEach(function (pr) {
-            var pc = el('div', 'card');
-            var hd = el('div', 'card-hd');
-            hd.appendChild(el('div', 'card-title', pr.title.replace(/（.*?）/g, '')));
-            var cp = el('button', 'btn', '复制提示词');
-            cp.addEventListener('click', function () { copyText(pr.text, pr.title); });
-            hd.appendChild(cp);
-            pc.appendChild(hd);
-            pc.appendChild(el('div', 'prompt-box', pr.text));
-            pWrap.appendChild(pc);
-          });
-          rootEl.appendChild(pWrap);
-        }
-      }
+        var secLines = extractSection(clean, /^线目录索引/);
+        var tbl = parseMarkdownTable(secLines);
+        var allLineItems = tbl.rows.map(function (r) {
+          var name = (r[0] || '').replace(/\*\*/g, '').trim();
+          var dir = extractLinkOrPath(r[1] || '').path;
+          var agents = extractLinkOrPath(r[2] || '');
+          var status = extractLinkOrPath(r[3] || '');
+          var cards = extractLinkOrPath(r[4] || '');
+          var note = (r[5] || '').trim();
+          return {
+            name: name,
+            dir: dir,
+            agents: agents,
+            status: status,
+            cards: cards,
+            note: note,
+            isPlaceholder: isPlaceholderText(name) || isPlaceholderText(dir) || isPlaceholderText(agents.path) || isPlaceholderText(note)
+          };
+        });
+        var lineItems = allLineItems.filter(function (l) { return !l.isPlaceholder && Boolean(l.agents.path); });
+        var lineTemplateCount = allLineItems.length - lineItems.length;
+        var h004Ok = secProj.length > 0 && !isPlaceholderText(secProj) && Boolean(proj.name);
 
-      function renderStatus(text) {
-        var clean = stripFencesAndComments(text);
-        var bytes = new TextEncoder().encode(text).length;
-        var chunks = clean.split(/\n(?=##{1,2}\s+)/);
-        var entries = [];
-        for (var i = 0; i < chunks.length; i++) {
-          var c = chunks[i].trim();
-          var hm = c.match(/^(#{2,3})\s+(.+)/);
-          if (!hm) continue;
-          if (!/(Handoff|交接|^20\d{2}|^T\d+)/i.test(hm[2])) continue;
-          var body = c.slice(hm[0].length).trim();
-          var hasWhat = /改了什么|本次做了什么/.test(body);
-          var hasVerify = /怎么验证/.test(body);
-          var hasNot = /没做什么/.test(body);
-          var hasUncertain = /不确定处/.test(body);
-          entries.push({
-            title: hm[2].trim(),
-            chars: c.length,
-            over: c.length > 800,
-            secs: [hasWhat, hasVerify, hasNot, hasUncertain],
-            body: body
-          });
+        var rootChecks = [
+          { code: 'H004', title: '当前课题概况已填写', status: h004Ok ? 'pass' : 'fail', detail: h004Ok ? ('课题：' + proj.name) : '缺少当前课题信息或含【待填】' },
+          { code: 'H008', title: '线目录索引非空', status: lineItems.length > 0 ? 'pass' : 'fail', detail: lineItems.length > 0 ? ('共 ' + lineItems.length + ' 条工作线') : '线目录索引为空或仅含占位示例行' },
+          { code: 'A003', title: '根索引体积 ≤ 25 KB', status: bytes <= 25 * 1024 ? 'pass' : 'warn', detail: (bytes / 1024).toFixed(1) + ' KB（上限 25 KB）' },
+          { code: 'A014', title: '剩余【待填】占位符巡检', status: todos === 0 ? 'pass' : 'warn', detail: todos === 0 ? '0 处未填占位符' : ('发现 ' + todos + ' 处【待填】') }
+        ];
+        if (tbl.hasSplitTable) {
+          rootChecks.push({ code: 'TABLE', title: '线目录索引表完整性', status: 'warn', detail: '检测到表后存在 ' + tbl.splitRows + ' 行未合并表格行，请核对是否被空行截断' });
         }
+        renderHealthBar(rootChecks);
 
-        var topCard = el('div', 'card');
-        var grid = el('div', 'kpi-grid');
+        // Project overview card
+        var pCard = el('div', 'card');
+        var pHd = el('div', 'card-hd');
+        pHd.appendChild(el('div', 'card-title', '🌐 多线课题根索引 · ' + (proj.name || '未命名课题')));
+        pHd.appendChild(el('span', proj.hasBlocker ? 'chip danger' : 'chip ok', proj.hasBlocker ? '🚧 存在跨线阻塞' : '✅ 跨线无阻塞'));
+        pCard.appendChild(pHd);
+        if (proj.hasBlocker) {
+          pCard.appendChild(el('div', 'blocker-banner', '🚧 跨线阻塞：' + proj.blocker));
+        }
+        var mGrid = el('div', 'meta-grid');
         [
-          { label: '交接段总数', val: String(entries.length) },
-          { label: '文档体积 (≤40KB)', val: (bytes / 1024).toFixed(1) + ' KB' },
-          { label: '超 800 字预警段', val: entries.filter(function (e) { return e.over; }).length + ' 段' }
-        ].forEach(function (k) {
-          var box = el('div', 'kpi'); box.appendChild(el('div', 'label', k.label)); box.appendChild(el('div', 'val', k.val)); grid.appendChild(box);
+          ['当前阶段', proj.stage || '—'],
+          ['下一步依赖', proj.nextDep || '—'],
+          ['登记工作线数', lineItems.length + ' 条']
+        ].forEach(function (kv) {
+          var mi = el('div', 'meta-item');
+          mi.appendChild(el('div', 'k', kv[0]));
+          mi.appendChild(el('div', 'v', kv[1]));
+          mGrid.appendChild(mi);
         });
-        topCard.appendChild(grid);
-        rootEl.appendChild(topCard);
+        pCard.appendChild(mGrid);
+        rootEl.appendChild(pCard);
 
-        var tl = el('div', 'timeline');
-        if (entries.length === 0) {
-          tl.appendChild(el('div', 'card', '暂未解析到标准 Handoff 交接段（支持 ## / ### 日期或 T卡号+日期 标题）。'));
-        } else {
-          entries.forEach(function (en) {
-            var card = el('div', 'tl-card' + (en.over ? ' warn' : ''));
-            var hd = el('div', 'card-hd');
-            hd.appendChild(el('div', 'card-title', en.title));
-            var chips = el('div', 'chip-row');
-            chips.appendChild(el('span', en.over ? 'chip warn' : 'chip ok', en.chars + ' 字' + (en.over ? ' (超800)' : '')));
-            var secNames = ['改了什么', '怎么验证', '没做什么', '不确定处'];
-            en.secs.forEach(function (ok, idx) {
-              chips.appendChild(el('span', ok ? 'chip ok' : 'chip warn', (ok ? '✓ ' : '✗ ') + secNames[idx]));
-            });
-            hd.appendChild(chips);
-            card.appendChild(hd);
-            var pre = el('div', 'prompt-box', en.body); pre.style.fontFamily = 'var(--sans)'; pre.style.maxHeight = '220px';
-            card.appendChild(pre);
-            tl.appendChild(card);
-          });
-        }
-        rootEl.appendChild(tl);
-      }
-
-      function renderCardIndex(text) {
-        var clean = stripFencesAndComments(text);
-        var tbl = parseMarkdownTable(clean);
-        var card = el('div', 'card');
-        card.appendChild(el('div', 'card-title', '🗂️ 任务卡总索引（共 ' + tbl.rows.length + ' 张卡）'));
-        if (tbl.rows.length === 0) {
-          card.appendChild(el('div', 'empty', '未解析到 Markdown 任务卡表格。'));
+        // Multi-line table with one-click jump
+        var lCard = el('div', 'card');
+        lCard.appendChild(el('div', 'card-title', '🗂️ 线目录索引（一键跳转各线入口）'));
+        if (lineItems.length === 0) {
+          lCard.appendChild(el('div', 'empty', lineTemplateCount > 0
+            ? ('当前仅含 ' + lineTemplateCount + ' 条模板示例工作线（已自动过滤），填写真实工作线与备注后显示跳转导航。')
+            : '暂未解析到线目录索引表。'));
         } else {
           var wrap = el('div'); wrap.style.overflowX = 'auto'; wrap.style.marginTop = '10px';
           var table = el('table');
           var thead = el('thead'), trH = el('tr');
-          tbl.headers.forEach(function (h) { trH.appendChild(el('th', '', h)); });
+          ['工作线', '目录', '快速跳转', '备注'].forEach(function (h) { trH.appendChild(el('th', '', h)); });
           thead.appendChild(trH); table.appendChild(thead);
           var tbody = el('tbody');
-          tbl.rows.forEach(function (r) {
+          lineItems.forEach(function (ln) {
             var tr = el('tr');
-            r.forEach(function (cell) {
-              var td = el('td');
-              var lm = cell.match(/\[([^\]]+)\]\(([^)]+)\)/);
-              if (lm) {
-                var btn = el('button', 'link-btn', lm[1]);
-                btn.addEventListener('click', function () { openRel(lm[2]); });
-                td.appendChild(btn);
-              } else {
-                td.textContent = cell.replace(/`/g, '');
-              }
-              tr.appendChild(td);
-            });
+            var tdN = el('td', '', ln.name || '—'); tdN.style.fontWeight = '650';
+            tr.appendChild(tdN);
+            tr.appendChild(el('td', '', ln.dir || '—'));
+            var tdJump = el('td');
+            var row = el('div', 'chip-row');
+            if (ln.agents.path) {
+              var bA = el('button', 'link-btn', 'AGENTS.md'); bA.type = 'button';
+              bA.addEventListener('click', function () { openRel(ln.agents.path); });
+              row.appendChild(bA);
+            }
+            if (ln.status.path) {
+              var bS = el('button', 'link-btn', 'STATUS.md'); bS.type = 'button';
+              bS.addEventListener('click', function () { openRel(ln.status.path); });
+              row.appendChild(bS);
+            }
+            if (ln.cards.path) {
+              var bC = el('button', 'link-btn', '任务卡索引'); bC.type = 'button';
+              bC.addEventListener('click', function () { openRel(ln.cards.path); });
+              row.appendChild(bC);
+            }
+            tdJump.appendChild(row);
+            tr.appendChild(tdJump);
+            tr.appendChild(el('td', '', ln.note || '—'));
             tbody.appendChild(tr);
           });
-          table.appendChild(tbody); wrap.appendChild(table); card.appendChild(wrap);
+          table.appendChild(tbody); wrap.appendChild(table);
+          lCard.appendChild(wrap);
         }
-        rootEl.appendChild(card);
+        rootEl.appendChild(lCard);
+
+        // Shared pointers & boundaries
+        var secShared = extractSection(clean, /^唯一共享权威指针/);
+        var secBound = extractSection(clean, /^根索引边界/);
+        if (secShared || secBound) {
+          var two = el('div', 'two-col');
+          if (secShared) {
+            var shCard = el('div', 'card');
+            shCard.appendChild(el('div', 'card-title', '🔗 唯一共享权威指针'));
+            var ulS = el('ul', 'bullet-list');
+            secShared.split('\n').filter(function (l) { return /^-\s+/.test(l.trim()); }).forEach(function (b) {
+              var li = el('li');
+              var txt = b.replace(/^-\s+/, '').replace(/\*\*/g, '');
+              var lm = txt.match(/\[([^\]]+)\]\(([^)]+)\)/);
+              if (lm) {
+                li.appendChild(document.createTextNode(txt.slice(0, lm.index)));
+                var btn = el('button', 'link-btn', lm[1].replace(/`/g, '')); btn.type = 'button';
+                btn.addEventListener('click', function () { openRel(lm[2]); });
+                li.appendChild(btn);
+              } else {
+                li.textContent = txt;
+              }
+              ulS.appendChild(li);
+            });
+            shCard.appendChild(ulS);
+            two.appendChild(shCard);
+          }
+          if (secBound) {
+            var bdCard = el('div', 'card');
+            bdCard.appendChild(el('div', 'card-title', '🛡️ 根索引边界'));
+            var ulB = el('ul', 'bullet-list');
+            secBound.split('\n').filter(function (l) { return /^-\s+/.test(l.trim()); }).forEach(function (b) {
+              ulB.appendChild(el('li', '', b.replace(/^-\s+/, '').replace(/`/g, '')));
+            });
+            bdCard.appendChild(ulB);
+            two.appendChild(bdCard);
+          }
+          rootEl.appendChild(two);
+        }
+      }
+
+      function renderCardIndex(text, clean, bytes) {
+        var noFences = stripFencesOnly(text);
+        var todos = (clean.match(/【待填[^】]*】/g) || []).length;
+        var secList = extractSection(clean, /^任务卡清单/);
+        var tbl = parseMarkdownTable(secList || clean);
+        var allCards = tbl.rows.map(function (r) {
+          var id = (r[0] || '').replace(/[`*]/g, '').trim();
+          var title = (r[1] || '').replace(/\*\*/g, '').trim();
+          var status = (r[2] || '').trim();
+          var dep = (r[3] || '').trim();
+          var fileInfo = extractLinkOrPath(r[4] || '');
+          var bucket = classifyStatus(status, false);
+          return {
+            id: id,
+            title: title,
+            status: status,
+            bucket: bucket,
+            dep: dep,
+            fileLabel: fileInfo.label,
+            filePath: fileInfo.path,
+            isPlaceholder: isPlaceholderText(title) || /^T[xyz]$/i.test(id)
+          };
+        });
+        var cards = allCards.filter(function (c) { return !c.isPlaceholder; });
+        var templateCount = allCards.length - cards.length;
+        var stats = computeStats(cards);
+        var hasSync = /<!--\s*cards:start\s*-->/.test(noFences) && /<!--\s*cards:end\s*-->/.test(noFences);
+
+        var idxChecks = [
+          { code: 'H008', title: '任务卡清单存在真实条目', status: cards.length > 0 ? 'pass' : 'fail', detail: cards.length > 0 ? ('共 ' + stats.total + ' 张卡，未收口 ' + stats.open + ' 张') : '任务卡清单为空或仅含占位示例行' },
+          { code: 'A003', title: '任务卡索引体积 ≤ 15 KB', status: bytes <= 15 * 1024 ? 'pass' : 'warn', detail: (bytes / 1024).toFixed(1) + ' KB（上限 15 KB）' },
+          { code: 'SYNC', title: '包含 sync_board cards 同步标记', status: hasSync ? 'pass' : 'warn', detail: hasSync ? '支持 sync_board.py 自动刷新' : '未发现 cards:start/end 标记' },
+          { code: 'A014', title: '剩余【待填】占位符巡检', status: todos === 0 ? 'pass' : 'warn', detail: todos === 0 ? '0 处未填占位符' : ('发现 ' + todos + ' 处【待填】') }
+        ];
+        if (tbl.hasSplitTable) {
+          idxChecks.push({ code: 'TABLE', title: '任务卡清单表完整性', status: 'warn', detail: '检测到表后存在 ' + tbl.splitRows + ' 行未合并表格行，请核对是否被空行截断以免漏计' });
+        }
+        renderHealthBar(idxChecks);
+
+        // 1. Top KPIs + Progress Bar
+        var kpiCard = el('div', 'card');
+        var kpiGrid = el('div', 'kpi-grid');
+        [
+          { label: '任务卡总数', val: String(stats.total), cls: '' },
+          { label: '已收口', val: stats.done + ' (' + stats.pct + '%)', cls: 'ok' },
+          { label: '未收口', val: String(stats.open), cls: stats.open > 0 ? 'brand' : '' },
+          { label: '待复核', val: String(stats.by.waiting_review), cls: stats.by.waiting_review > 0 ? 'warn' : '' }
+        ].forEach(function (k) {
+          var box = el('div', 'kpi ' + k.cls);
+          box.appendChild(el('div', 'label', k.label));
+          box.appendChild(el('div', 'val', k.val));
+          kpiGrid.appendChild(box);
+        });
+        kpiCard.appendChild(kpiGrid);
+        var pWrap = el('div', 'progress-wrap');
+        var pMeta = el('div', 'progress-meta');
+        pMeta.appendChild(el('span', '', '任务收口进度'));
+        pMeta.appendChild(el('span', '', stats.done + ' / ' + stats.total + ' · ' + stats.pct + '%'));
+        pWrap.appendChild(pMeta);
+        var track = el('div', 'progress-track');
+        var fill = el('div', 'progress-fill');
+        fill.style.width = stats.pct + '%';
+        track.appendChild(fill);
+        pWrap.appendChild(track);
+        kpiCard.appendChild(pWrap);
+        if (stats.total > 0) kpiCard.appendChild(renderStatusDistribution(stats));
+        rootEl.appendChild(kpiCard);
+
+        // 2. Filterable Card Index Table
+        var listCard = el('div', 'card');
+        var hd = el('div', 'card-hd');
+        hd.appendChild(el('div', 'card-title', '🗂️ 任务卡清单（点击文件直达原生任务卡）'));
+        var navRow = el('div', 'chip-row');
+        var bAgents = el('button', 'link-btn', '返回 AGENTS.md'); bAgents.type = 'button';
+        bAgents.addEventListener('click', function () { openRel(resolveFromLineRoot('AGENTS.md')); });
+        var bStatus = el('button', 'link-btn', '打开 STATUS.md'); bStatus.type = 'button';
+        bStatus.addEventListener('click', function () { openRel(resolveFromLineRoot('STATUS.md')); });
+        navRow.appendChild(bAgents); navRow.appendChild(bStatus);
+        hd.appendChild(navRow);
+        listCard.appendChild(hd);
+
+        var filterBar = el('div', 'filter-bar');
+        filterBar.style.marginBottom = '10px';
+        [
+          ['all', '全部 (' + stats.total + ')'],
+          ['open', '未收口 (' + stats.open + ')'],
+          ['review', '待复核 (' + stats.by.waiting_review + ')'],
+          ['done', '已收口 (' + stats.done + ')']
+        ].forEach(function (f) {
+          var fb = el('button', 'filter-btn' + (state.cardFilter === f[0] ? ' active' : ''), f[1]);
+          fb.type = 'button';
+          fb.addEventListener('click', function () { state.cardFilter = f[0]; render(); });
+          filterBar.appendChild(fb);
+        });
+        listCard.appendChild(filterBar);
+
+        var filtered = cards.filter(function (c) {
+          if (state.cardFilter === 'all') return true;
+          if (state.cardFilter === 'open') return c.bucket !== 'done' && c.bucket !== 'archived';
+          if (state.cardFilter === 'review') return c.bucket === 'waiting_review';
+          if (state.cardFilter === 'done') return c.bucket === 'done';
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          listCard.appendChild(el('div', 'empty', (cards.length === 0 && templateCount > 0)
+            ? ('当前仅含 ' + templateCount + ' 条模板示例行（已自动过滤），新建真实任务卡后在此展示。')
+            : '当前筛选条件下无任务卡。'));
+        } else {
+          var wrap = el('div'); wrap.style.overflowX = 'auto';
+          var table = el('table');
+          var thead = el('thead'), trH = el('tr');
+          ['编号', '任务名', '状态', '依赖', '原生任务卡'].forEach(function (h) { trH.appendChild(el('th', '', h)); });
+          thead.appendChild(trH); table.appendChild(thead);
+          var tbody = el('tbody');
+          filtered.forEach(function (c) {
+            var tr = el('tr');
+            var tdId = el('td', '', c.id); tdId.style.fontWeight = '650';
+            tr.appendChild(tdId);
+            tr.appendChild(el('td', '', c.title));
+            var tdSt = el('td');
+            tdSt.appendChild(el('span', chipClassForBucket(c.bucket), c.status));
+            tr.appendChild(tdSt);
+            tr.appendChild(el('td', '', c.dep || '无'));
+            var tdFile = el('td');
+            if (c.filePath) {
+              var fBtn = el('button', 'link-btn', c.fileLabel || c.filePath);
+              fBtn.type = 'button';
+              fBtn.addEventListener('click', function () { openRel(resolveRelativeToCurrent(c.filePath)); });
+              tdFile.appendChild(fBtn);
+            } else {
+              tdFile.textContent = '—';
+            }
+            tr.appendChild(tdFile);
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody); wrap.appendChild(table);
+          listCard.appendChild(wrap);
+        }
+        rootEl.appendChild(listCard);
       }
 
       function render() {
         rootEl.innerHTML = '';
-        state.docType = classifyDoc(state.name, state.text);
+        var clean = stripFencesAndComments(state.text);
+        var bytes = typeof state.size === 'number' ? state.size : new TextEncoder().encode(state.text || '').length;
+        state.docType = classifyDoc(state.path || state.name, clean);
+
         var typeLabels = {
-          agents: 'AGENTS 入口看板',
+          agents: 'AGENTS 入口总览',
           root_agents: '多线根索引',
-          task_card: '任务卡工作台',
-          status: 'STATUS 交接时间线',
-          card_index: '任务卡总索引',
+          card_index: '任务卡目录索引',
           unknown: '协同文档'
         };
         badgeEl.textContent = typeLabels[state.docType] || '协同文档';
@@ -770,15 +1146,23 @@
         btnToggleRaw.textContent = state.rawMode ? '返回可视化视图' : '查看原文';
 
         if (state.rawMode) {
+          renderHealthBar([{ code: 'RAW', title: '当前为 Markdown 源码模式', status: 'pass', detail: (bytes / 1024).toFixed(1) + ' KB' }]);
           rootEl.appendChild(el('pre', 'raw-pre', state.text));
           return;
         }
-        if (state.docType === 'agents' || state.docType === 'root_agents') renderAgents(state.text);
-        else if (state.docType === 'task_card') renderTaskCard(state.text);
-        else if (state.docType === 'status') renderStatus(state.text);
-        else if (state.docType === 'card_index') renderCardIndex(state.text);
-        else rootEl.appendChild(el('pre', 'raw-pre', state.text));
+        if (state.docType === 'agents') renderAgents(state.text, clean, bytes);
+        else if (state.docType === 'root_agents') renderRootAgents(state.text, clean, bytes);
+        else if (state.docType === 'card_index') renderCardIndex(state.text, clean, bytes);
+        else {
+          renderHealthBar([{ code: 'DOC', title: '未匹配三类总览入口', status: 'warn', detail: '仅接管 AGENTS.md / ROOT_AGENTS.md / 任务卡_README.md' }]);
+          rootEl.appendChild(el('pre', 'raw-pre', state.text));
+        }
       }
+
+      btnHealth.addEventListener('click', function () {
+        state.healthOpen = !state.healthOpen;
+        render();
+      });
 
       btnToggleRaw.addEventListener('click', function () {
         state.rawMode = !state.rawMode;
@@ -792,7 +1176,9 @@
         ]).then(function (arr) {
           var file = arr[0] || {}, info = arr[1] || {};
           state.text = file.text || '';
-          state.name = (info && (info.name || info.path)) || '协同文档';
+          state.path = (info && info.path) || '';
+          state.name = (info && (info.name || info.path)) || '项目总览';
+          state.size = (info && typeof info.size === 'number') ? info.size : null;
           render();
         }).catch(function () {
           rootEl.innerHTML = '<div class="card"><div class="empty">读取当前文件失败，请检查 artifact:read 权限。</div></div>';
@@ -802,11 +1188,18 @@
       var DEMO_SAMPLES = {
         agents: {
           name: 'AGENTS.md',
-          text: '# AGENTS.md — 线级项目入口\n\n> ⚡ **TL;DR（进门速读）**\n> - **当前阶段**：T1–T3 已收口，T4 跨家族复核待触发\n> - **下一步**：对 T4 执行零上下文冷读复核并合并入主线\n> - **阻塞**：无\n\n## 3. 现在在哪\n- ✅ 2026-12-10：完成数据底座盘点与口径锁死（D-01、D-02）\n- ✅ 2026-12-14：核心模型基线与消融实验通过跨家族复核 PASS（T2、T3）\n- ⏳ 2026-12-18：T4 论文主表与图表生成完毕，已置 🟡待复核\n\n## 3.5 决策登记表\n| ID | 状态 | 决策 | 取值/口径 | 理由 | 日期 |\n|---|---|---|---|---|---|\n| D-01 | ACTIVE | 主评估指标与随机种子 | Macro-F1 + 5-fold CV (seed=42) | 保证跨实验与跨模型可复现 | 2026-12-10 |\n| D-02 | SUPERSEDED | 早期 80/20 单次切分 | 单次切分评估 | 样本方差偏大，已被 D-01 取代 | 2026-12-08 |\n| D-03 | ACTIVE | 论文头条数字强制跨家族独立复核 | 执行方与复核方家族集合必须互不相交 | 杜绝同源幻觉与盲区 | 2026-12-12 |\n\n## 4. 下一步任务看板\n- [x] **T1 数据底座盘点与哈希指纹建账** —— ✅已收口\n- [x] **T2 基线模型训练与 5 折交叉验证** —— ✅已收口\n- [x] **T3 消融实验与显著性检验** —— ✅已收口\n- [ ] **T4 论文主表与核心对比图生成** —— 🟡待复核\n- [ ] **T5 终稿全文校验与投稿打包** —— ⬜可派\n\n## 5. 铁律 / 约定\n1. **原始数据集严格只读**：任何脚本不得覆写 data/raw/，派生特征统一输出至 scratch/。\n2. **口径参数单一来源**：采样窗口与分层阈值唯一定义于 config.json，禁止在脚本硬编码。\n3. **信任但验证**：头条数字未获跨家族复核 PASS 前标“待验，下游不得启用”。'
+          path: 'AGENTS.md',
+          text: '# AGENTS.md — 线级项目入口\n\n> ⚡ **TL;DR（进门速读）**\n> - **当前阶段**：T1–T4 已收口，T5 跨家族复核待主控触发，T6 执行中\n> - **下一步**：主控触发 T5 异家族复核并在 PASS 后同步收口\n> - **阻塞**：无\n\n## 3. 现在在哪\n- ✅ 2026-12-10：完成数据底座盘点与口径锁死（D-01、D-03），T1–T2 收口\n- ✅ 2026-12-14：完成核心模型基线与消融显著性检验（T3、T4），均获跨家族复核 PASS\n- ⏳ 2026-12-18：T5 论文主表与对比图已置 🟡待复核，T6 终稿校对推进中\n\n## 3.5 决策登记表\n| ID | 状态 | 决策 | 取值/口径 | 理由 | 日期 | 证据文档 | 取代了谁 | 被谁取代 |\n|---|---|---|---|---|---|---|---|---|\n| D-01 | ACTIVE | 主评估指标与随机种子 | Macro-F1 + 5-fold CV (seed=42) | 保证跨实验与跨模型可复现 | 2026-12-10 | STATUS.md | D-02 | -- |\n| D-02 | SUPERSEDED | 早期 80/20 单次切分 | 单次切分评估 | 样本方差偏大，已由 5 折交叉验证取代 | 2026-12-08 | STATUS.md | -- | D-01 |\n| D-03 | ACTIVE | 头条数字强制跨家族独立复核 | 执行方与复核方模型家族集合严格互斥 | 消除同源模型盲区与自说自话 | 2026-12-12 | 协作规矩.md | -- | -- |\n\n## 4. 下一步任务看板\n- [x] **T1 数据底座盘点与哈希指纹建账** —— ✅已收口\n- [x] **T2 特征工程管线与只读边界核验** —— ✅已收口\n- [x] **T3 核心基线模型与 5 折交叉验证** —— ✅已收口\n- [x] **T4 消融实验与统计显著性检验** —— ✅已收口\n- [ ] **T5 论文主表与核心对比图生成** —— 🟡待复核\n- [ ] **T6 终稿全文校验与投稿打包** —— ⏳执行中\n- [ ] **T7 开源复现脚本与文档整理** —— ⬜可派\n\n## 5. 铁律 / 约定\n1. **原始数据集严格只读**：任何脚本不得覆写 `data/raw/`，重型中间产物统一写往工作区外 `scratch/`。\n2. **口径参数单一来源**：采样窗口与分层阈值唯一定义于 `config.json`，禁止脚本硬编码。\n3. **信任但验证**：头条数字未获跨家族复核 PASS 前标“待验，下游不得启用”。'
         },
-        taskcard: {
-          name: 'T4_论文主表与核心对比图生成.md',
-          text: '# T4 论文主表与核心对比图生成\n> 依赖：T2、T3\n> 产物类型：头条数字　复核要求：跨家族　成品给谁看：对外\n\n## 进度回写（执行方、复核方只改这一节；其余只读）\n\n- 状态：🟡待复核\n- 执行方：工具【Antigravity】/ 模型【Gemini-4-Neon】/ 家族【Google】/ 开工【2026-12-18】/ 交回【2026-12-18】；产物【results/table1.csv, figs/fig2_main.pdf】；一句话结果【完成主表与 300 DPI 主图，5 折均值差 +2.41%】；偏离或疑点【无】\n- 复核方：工具【】/ 模型【】/ 家族【】/ 日期【】；结论【】；报告【】\n- 主控收口：【待复核 PASS 后收口】\n\n## 🔒 写死的定义与判据\n- 指标口径：Macro-F1 精确到小数点后 2 位，95% 置信区间由 1,000 次 Bootstrap（seed=42）算出。\n- 禁止修改 data/raw/ 与 T2/T3 已冻结模型权重。\n\n## 📋 执行方派发提示词（整段复制）\n```text\n请作为 T4 的执行方：基于 T2/T3 冻结权重生成论文主表 Table 1 与核心对比图 Fig 2。\n先读 AGENTS.md（§3.5、§5）与本卡 🔒 节，不得改写口径。\n收工前用脚本重开最终 CSV 与 PDF 核对行列数与主数字。\n```\n\n## 📋 独立复核方派发提示词（须跨模型家族）\n```text\n请作为 T4 的独立复核方（只读、零上下文冷读），先核查你的模型家族与 Google 互斥。\n独立重算 Table 1 全部均值与 Bootstrap 区间，核验 Fig 2 标注与 CSV 零误差一致。\n报告写至 文档/T4_独立复核_报告.md（## 会出错 / ## 建议，末行单独 PASS 或 NEEDS_FIX）。\n```'
+        cards: {
+          name: '任务卡_README.md',
+          path: '文档/任务卡_README.md',
+          text: '# 任务卡目录索引\n\n## 任务卡清单\n\n<!-- cards:start -->\n| 编号 | 任务名 | 状态 | 依赖 | 文件 |\n|---|---|---|---|---|\n| T1 | 数据底座盘点与哈希指纹建账 | ✅已收口 | 无 | `任务卡/T1_数据底座盘点与哈希指纹建账.md` |\n| T2 | 特征工程管线与只读边界核验 | ✅已收口 | T1 | `任务卡/T2_特征工程管线与只读边界核验.md` |\n| T3 | 核心基线模型与 5 折交叉验证 | ✅已收口 | T2 | `任务卡/T3_核心基线模型与5折交叉验证.md` |\n| T4 | 消融实验与统计显著性检验 | ✅已收口 | T3 | `任务卡/T4_消融实验与统计显著性检验.md` |\n| T5 | 论文主表与核心对比图生成 | 🟡待复核 | T4 | `任务卡/T5_论文主表与核心对比图生成.md` |\n| T6 | 终稿全文校验与投稿打包 | ⏳执行中 | T5 | `任务卡/T6_终稿全文校验与投稿打包.md` |\n| T7 | 开源复现脚本与文档整理 | ⬜可派 | T6 | `任务卡/T7_开源复现脚本与文档整理.md` |\n<!-- cards:end -->'
+        },
+        root: {
+          name: 'ROOT_AGENTS.md',
+          path: 'ROOT_AGENTS.md',
+          text: '# AGENTS.md — 课题根索引（多线项目专用）\n\n> **Scope: index**。本文件只做跨线导航。\n\n## 当前课题\n- **课题名称**：遥感多源融合与可复现论文工程\n- **当前阶段**：算法线 T1–T4 已收口，论文线进入主表核验\n- **下一步依赖**：算法线冻结 Table 1 数据后移交论文线排版\n- **跨线阻塞**：无\n\n## 线目录索引\n| 线 | 目录 | 线级入口 | 线级状态 | 当前任务卡 | 备注 |\n|---|---|---|---|---|---|\n| 算法线 | `01_算法/` | [`01_算法/AGENTS.md`](01_算法/AGENTS.md) | [`01_算法/STATUS.md`](01_算法/STATUS.md) | `01_算法/文档/任务卡_README.md` | 核心训练与消融 |\n| 论文线 | `02_论文/` | [`02_论文/AGENTS.md`](02_论文/AGENTS.md) | [`02_论文/STATUS.md`](02_论文/STATUS.md) | `02_论文/文档/任务卡_README.md` | 制图与投稿校对 |\n\n## 唯一共享权威指针\n- **共享口径定义**：[`01_算法/文档/关键数字.md`](01_算法/文档/关键数字.md)\n\n## 根索引边界\n- 根层只记录线目录、跨线阶段、下一步依赖与共享指针。\n- 线级独有事实只写在线级 AGENTS.md 与 STATUS.md 中。'
         }
       };
 
@@ -823,7 +1216,11 @@
         var demoKey = qp.get('demo') || 'agents';
         var sample = DEMO_SAMPLES[demoKey] || DEMO_SAMPLES.agents;
         state.name = sample.name;
+        state.path = sample.path;
         state.text = sample.text;
+        if (qp.get('health') === 'open') state.healthOpen = true;
+        if (qp.get('filter')) state.cardFilter = qp.get('filter');
+        if (qp.get('dec')) state.decFilter = qp.get('dec');
         render();
       }
     })();

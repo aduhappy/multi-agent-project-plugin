@@ -1,35 +1,35 @@
-// Sandboxed functions for Multi-Agent Workbench (pro.mira/functions.js).
-// Zero external dependencies, zero network access, read-only document analysis.
+// Sandboxed read-only overview & health analysis for Multi-Agent Workbench.
+// Self-contained ES module: zero external dependencies, zero network access, read-only parsing.
 
-const FAMILY_RULES = [
-  ['Cognition', ['cognition', 'swe-2', 'swe2', 'devin']],
-  ['DeepSeek', ['deepseek']],
-  ['Google', ['google', 'gemini', 'antigravity']],
-  ['OpenAI', ['openai', 'codex', 'gpt-', 'gpt4', 'gpt5', 'gpt6', 'o1-', 'o3-', 'o4-']],
-  ['Anthropic', ['anthropic', 'claude']],
-  ['GLM', ['glm', 'zhipu', '智谱', 'zcode']],
-  ['Moonshot', ['kimi', 'moonshot']],
-  ['Alibaba', ['qwen', '通义', 'alibaba']],
-  ['xAI', ['grok', 'xai']],
-  ['MiniMax', ['minimax']],
-  ['Xiaomi', ['mimo', 'xiaomi']],
-  ['Mistral', ['mistral', 'mixtral']],
-  ['Meta', ['llama', 'meta-llama']],
-  ['Cohere', ['cohere', 'command-r']],
-];
+const EMPTY_CELL_VALUES = new Set(['', '-', '--', '—', '–', '无', 'none', 'nil', 'n/a', 'na']);
 
-const UNKNOWN_TOKENS = new Set([
-  'unknown', 'unk', '未知', 'tbd', 'none', 'null', 'n/a', 'na', '?'
-]);
+function stripFencesOnly(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  const out = [];
+  let inFence = false;
+  let fenceChar = '';
+  let fenceLen = 0;
 
-const PLACEHOLDER_TOKENS = new Set([
-  '待填', '空', '-', '--', ''
-]);
-
-const NON_REVIEW_MARKERS = [
-  '⬜', '⏳', '🔵', '✅', '⛔', '🗄️', '🟠',
-  '可派', '执行中', '待收口', '已收口', '退回', '作废', '待裁定'
-];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const m = line.match(/^\s*(`{3,}|~{3,})/);
+    if (m) {
+      if (!inFence) {
+        inFence = true;
+        fenceChar = m[1][0];
+        fenceLen = m[1].length;
+        continue;
+      }
+      if (m[1][0] === fenceChar && m[1].length >= fenceLen && /^\s*(`+|~+)\s*$/.test(line)) {
+        inFence = false;
+        continue;
+      }
+    }
+    if (inFence) continue;
+    out.push(line);
+  }
+  return out.join('\n');
+}
 
 function stripFencesAndComments(text) {
   const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
@@ -38,8 +38,9 @@ function stripFencesAndComments(text) {
   let fenceChar = '';
   let fenceLen = 0;
   let inComment = false;
+
   for (let i = 0; i < lines.length; i++) {
-    let line = lines[i];
+    const line = lines[i];
     if (!inComment) {
       const m = line.match(/^\s*(`{3,}|~{3,})/);
       if (m) {
@@ -47,23 +48,23 @@ function stripFencesAndComments(text) {
           inFence = true;
           fenceChar = m[1][0];
           fenceLen = m[1].length;
-          out.push('');
           continue;
-        } else if (m[1][0] === fenceChar && m[1].length >= fenceLen && /^\s*(`+|~+)\s*$/.test(line)) {
+        }
+        if (m[1][0] === fenceChar && m[1].length >= fenceLen && /^\s*(`+|~+)\s*$/.test(line)) {
           inFence = false;
-          out.push('');
           continue;
         }
       }
       if (inFence) {
-        out.push('');
         continue;
       }
     }
     let clean = '';
     let pos = 0;
+    let touchedComment = inComment;
     while (pos < line.length) {
       if (inComment) {
+        touchedComment = true;
         const end = line.indexOf('-->', pos);
         if (end === -1) {
           pos = line.length;
@@ -77,239 +78,761 @@ function stripFencesAndComments(text) {
           clean += line.slice(pos);
           pos = line.length;
         } else {
+          touchedComment = true;
           clean += line.slice(pos, start);
           inComment = true;
           pos = start + 4;
         }
       }
     }
+    // Any line inside or reduced to empty by an HTML comment (including blank/space-only
+    // lines within a multi-line comment) is omitted so tables are never split by comments.
+    if (touchedComment && clean.trim().length === 0) {
+      continue;
+    }
     out.push(clean);
   }
   return out.join('\n');
 }
 
-function detectFamilies(rawText) {
-  const text = String(rawText || '').trim();
-  const families = new Set();
-  let hasUnknown = false;
-  if (!text) return { families: [], hasUnknown: false };
-
-  const famMatch = text.match(/家族\s*[:：]?\s*(?:【([^】]+)】|\[([^\]]+)\]|([^\s｜|；;，,）)]+))/);
-  const target = famMatch ? (famMatch[1] || famMatch[2] || famMatch[3] || '') : text;
-  const tokens = target.split(/[+/／、,，|｜&\s]+/).map(s => s.trim()).filter(Boolean);
-
-  for (const tok of tokens) {
-    const low = tok.toLowerCase();
-    if (PLACEHOLDER_TOKENS.has(low)) {
-      continue;
-    }
-    if (UNKNOWN_TOKENS.has(low)) {
-      hasUnknown = true;
-      continue;
-    }
-    for (const [fam, keys] of FAMILY_RULES) {
-      if (keys.some(k => low.includes(k))) {
-        families.add(fam);
-      }
+function extractSection(cleanText, headingRegex) {
+  const lines = String(cleanText || '').split('\n');
+  let start = -1;
+  let level = 2;
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^(#{1,6})\s+(.*)$/);
+    if (m && headingRegex.test(m[2].trim())) {
+      start = i + 1;
+      level = m[1].length;
+      break;
     }
   }
-  if (families.size === 0) {
-    const lowFull = text.toLowerCase();
-    for (const [fam, keys] of FAMILY_RULES) {
-      if (keys.some(k => lowFull.includes(k))) families.add(fam);
-    }
-    if (/\bunknown\b/i.test(text) || /家族[：:\s【\[]*未知/i.test(text)) {
-      hasUnknown = true;
-    }
+  if (start === -1) return '';
+  const buf = [];
+  for (let j = start; j < lines.length; j++) {
+    const hm = lines[j].match(/^(#{1,6})\s+/);
+    if (hm && hm[1].length <= level) break;
+    buf.push(lines[j]);
   }
-  return { families: Array.from(families), hasUnknown };
+  return buf.join('\n').trim();
 }
 
-function classifyDocType(name, text) {
+function splitTableCells(row) {
+  const tokens = row.slice(1, -1).split(/(`+|\\\||\|)/);
+  const cells = [];
+  let cell = '';
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    // Only an equal-length closing run protects pipes inside code.
+    if (token[0] === '`') {
+      const end = tokens.indexOf(token, i + 1);
+      if (end !== -1) {
+        cell += tokens.slice(i, end + 1).join('');
+        i = end;
+        continue;
+      }
+    }
+    if (token === '|') {
+      cells.push(cell.trim());
+      cell = '';
+    } else {
+      cell += token === '\\|' ? '|' : token;
+    }
+  }
+  cells.push(cell.trim());
+  return cells;
+}
+
+function parseMarkdownTable(sectionText) {
+  const lines = String(sectionText || '').split('\n').map(l => l.trim());
+  let headers = null;
+  const rows = [];
+  let ended = false;
+  let splitRows = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\|.*\|$/.test(lines[i])) {
+      if (headers && rows.length > 0) ended = true;
+      continue;
+    }
+    const cells = splitTableCells(lines[i]);
+    if (cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
+    if (ended) {
+      splitRows += 1;
+      continue;
+    }
+    if (!headers) {
+      headers = cells;
+    } else {
+      rows.push(cells);
+    }
+  }
+  return { headers: headers || [], rows, hasSplitTable: splitRows > 0, splitRows };
+}
+
+function classifyDocType(name, cleanText) {
   const base = String(name || '').split(/[\\/]/).pop() || '';
-  if (/^ROOT_AGENTS\.md$/i.test(base) || /Scope\s*[:：]\s*index/i.test(text)) return 'root_agents';
-  if (/^AGENTS\.md$/i.test(base)) return 'agents';
-  if (/^STATUS\.md$/i.test(base)) return 'status';
-  if (/^任务卡_README\.md$/i.test(base)) return 'card_index';
-  if (/^T\d+.*\.md$/i.test(base) || /^#{1,2}\s*T\d+/m.test(text)) return 'task_card';
-  if (/##\s*进度回写/.test(text)) return 'task_card';
-  if (/##\s*3\.5\s*决策登记表/.test(text)) return 'agents';
+  if (/^ROOT_AGENTS\.md$/i.test(base) || /Scope\s*[:：]\s*index\b/i.test(cleanText)) {
+    return 'root_agents';
+  }
+  if (/^任务卡_README\.md$/i.test(base)) {
+    return 'card_index';
+  }
+  if (/^AGENTS\.md$/i.test(base)) {
+    return 'agents';
+  }
+  if (/##\s*任务卡清单/.test(cleanText) && /\|\s*编号\s*\|/.test(cleanText)) {
+    return 'card_index';
+  }
+  if (/##\s*线目录索引/.test(cleanText) && /线级入口/.test(cleanText)) {
+    return 'root_agents';
+  }
+  if (/##\s*3\.5\s*决策登记表/.test(cleanText) || /##\s*4\.\s*下一步任务看板/.test(cleanText)) {
+    return 'agents';
+  }
   return 'unknown';
 }
 
-function parseCardGate(rawText) {
-  const clean = stripFencesAndComments(rawText);
-  const lines = clean.split('\n');
-  const progressHeaders = [];
-  for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^(#{2,6})\s+进度回写/);
-    if (m) progressHeaders.push({ idx: i, level: m[1].length });
+function classifyStatus(statusText, isChecked) {
+  const s = String(statusText || '').trim();
+  if (s.includes('🗄') || s.includes('作废')) return 'archived';
+  if (s.includes('✅') || s.includes('已收口')) return 'done';
+  if (isChecked === true) return 'done';
+  if (s.includes('🟡') || s.includes('待复核')) return 'waiting_review';
+  if (s.includes('🔵') || s.includes('待收口')) return 'waiting_close';
+  if (s.includes('⏳') || s.includes('执行中')) return 'in_progress';
+  if (s.includes('⛔') || s.includes('退回')) return 'returned';
+  if (s.includes('🟠') || s.includes('待裁定')) return 'pending_decision';
+  if (s.includes('⏸') || s.includes('暂缓')) return 'paused';
+  if (s.includes('⬜') || s.includes('可派')) return 'ready';
+  return 'other';
+}
+
+function isPlaceholderText(text) {
+  const s = String(text || '').trim();
+  return /【待填|【例[:：]|\[TODO\]|<TODO>/.test(s);
+}
+
+function isSubstantiveBlocker(val) {
+  const cleaned = String(val || '')
+    .replace(/[*`]/g, '')
+    .replace(/[。.;；\s]+$/g, '')
+    .trim();
+  if (!cleaned) return false;
+  if (isPlaceholderText(cleaned)) return false;
+  const low = cleaned.toLowerCase();
+  if (['无', '暂无', '没有', '无阻塞', 'none', 'nil', 'n/a', 'na', '-', '--', '—'].includes(low)) {
+    return false;
   }
+  return true;
+}
 
-  let statusLine = '';
-  let execLine = '';
-  let revLine = '';
-  let sectionError = '';
-
-  if (progressHeaders.length === 0) {
-    sectionError = '缺少「## 进度回写」章节';
-  } else if (progressHeaders.length > 1) {
-    sectionError = `存在 ${progressHeaders.length} 个重复「进度回写」标题（二义阻断）`;
-  } else {
-    const start = progressHeaders[0].idx + 1;
-    const lvl = progressHeaders[0].level;
-    for (let i = start; i < lines.length; i++) {
-      const hm = lines[i].match(/^(#{1,6})\s+/);
-      if (hm && hm[1].length <= lvl) break;
-      const sm = lines[i].match(/^-\s*状态\s*[:：][ \t]*(.*)$/);
-      if (sm) statusLine = sm[1].trim();
-      const em = lines[i].match(/^-\s*执行方\s*[:：][ \t]*(.*)$/);
-      if (em) execLine = em[1].trim();
-      const rm = lines[i].match(/^-\s*复核方\s*[:：][ \t]*(.*)$/);
-      if (rm) revLine = rm[1].trim();
+function computeCardStats(items) {
+  const byStatus = {
+    done: 0,
+    waiting_review: 0,
+    waiting_close: 0,
+    in_progress: 0,
+    ready: 0,
+    returned: 0,
+    pending_decision: 0,
+    paused: 0,
+    archived: 0,
+    other: 0,
+  };
+  for (let i = 0; i < items.length; i++) {
+    const b = items[i].bucket || 'other';
+    if (Object.prototype.hasOwnProperty.call(byStatus, b)) {
+      byStatus[b] += 1;
+    } else {
+      byStatus.other += 1;
     }
   }
-
-  const execInfo = detectFamilies(execLine);
-  const revInfo = detectFamilies(revLine);
-  const overlap = execInfo.families.filter(f => revInfo.families.includes(f));
-  const hasExecPrompt = /^##\s*📋\s*执行方/m.test(clean);
-  const hasRevPrompt = /^##\s*📋\s*独立复核/m.test(clean);
-  const isWaitingReview = statusLine.includes('🟡') && statusLine.includes('待复核') &&
-    !NON_REVIEW_MARKERS.some(mk => statusLine.includes(mk));
-
-  const issues = [];
-  if (sectionError) issues.push(sectionError);
-  if (!statusLine) issues.push('未找到顶格「- 状态：」行');
-  if (execInfo.hasUnknown) issues.push('执行方家族包含 UNKNOWN/未知（硬阻断）');
-  if (revInfo.hasUnknown) issues.push('复核方家族包含 UNKNOWN/未知（硬阻断）');
-  if (overlap.length > 0) issues.push(`跨家族互斥失败：执行方与复核方家族重叠（${overlap.join(' / ')}）`);
-  if (isWaitingReview && execInfo.families.length === 0) issues.push('待复核状态但未识别到执行方模型家族');
-  if (isWaitingReview && !hasRevPrompt) issues.push('缺少「## 📋 独立复核…」提示词段落');
-
-  const readyForReview = !sectionError && isWaitingReview && execInfo.families.length > 0 && !execInfo.hasUnknown && hasRevPrompt && overlap.length === 0;
+  const total = items.length;
+  const done = byStatus.done;
+  const archived = byStatus.archived;
+  const open = total - done - archived;
+  const completionPct = total > 0 ? Math.round((done / total) * 100) : 0;
   return {
-    status: statusLine || '未识别',
-    isWaitingReview,
-    execFamilies: execInfo.families,
-    revFamilies: revInfo.families,
-    overlap,
-    hasExecPrompt,
-    hasRevPrompt,
-    readyForReview,
-    issues,
+    total,
+    done,
+    open,
+    archived,
+    waitingReview: byStatus.waiting_review,
+    waitingClose: byStatus.waiting_close,
+    inProgress: byStatus.in_progress,
+    ready: byStatus.ready,
+    returned: byStatus.returned,
+    pendingDecision: byStatus.pending_decision,
+    paused: byStatus.paused,
+    other: byStatus.other,
+    completionPct,
+    byStatus,
   };
 }
 
-function runAudit(name, text, sizeBytes) {
-  const docType = classifyDocType(name, text);
-  const clean = stripFencesAndComments(text);
-  const bytes = typeof sizeBytes === 'number' ? sizeBytes : new TextEncoder().encode(text).length;
-  const checks = [];
-  const addCheck = (code, title, status, detail) => checks.push({ code, title, status, detail });
-
-  const todoMatches = clean.match(/【待填[^】]*】/g) || [];
-
-  if (docType === 'agents' || docType === 'root_agents') {
-    const hasTldr = /TL;DR/i.test(clean) && !/【待填/.test((clean.split(/##\s+1\./)[0] || ''));
-    addCheck('H004', 'TL;DR 速读区已填写', hasTldr ? 'pass' : 'fail', hasTldr ? '顶部 TL;DR 已填写有效内容' : '缺少 TL;DR 或仍含【待填】占位符');
-
-    const hasDecisionTable = /##\s*3\.5\s*决策登记表/.test(clean);
-    addCheck('A001', '§3.5 决策登记表存在', hasDecisionTable ? 'pass' : 'warn', hasDecisionTable ? '已配置唯一决策登记表' : '未检测到 §3.5 决策登记表');
-
-    const kb = (bytes / 1024).toFixed(1);
-    addCheck('A003', '入口体积 ≤ 25 KB', bytes <= 25 * 1024 ? 'pass' : 'warn', `当前 ${kb} KB（上限 25 KB）`);
-
-    const boardRows = clean.match(/^- \[[ xX]\]\s+.+$/gm) || [];
-    const doneRows = boardRows.filter(r => /^- \[[xX]\]/.test(r));
-    addCheck('H008', '§4 任务看板存在真实条目', boardRows.length > 0 ? 'pass' : 'fail', `共 ${boardRows.length} 张卡，已收口 ${doneRows.length} 张`);
-
-    const sec3Match = clean.match(/##\s*3\.\s*现在在哪[\s\S]*?(?=\n##\s+|$)/);
-    if (sec3Match) {
-      const bullets = sec3Match[0].match(/^- .+/gm) || [];
-      addCheck('A008', '§3 累计快照 ≤ 5 条', bullets.length <= 5 ? 'pass' : 'warn', `当前 ${bullets.length} 条`);
-    }
-
-    const dIds = [];
-    const dDup = new Set();
-    const dMatches = clean.matchAll(/^\|\s*(D-\d+)\s*\|/gm);
-    for (const m of dMatches) {
-      if (dIds.includes(m[1])) dDup.add(m[1]);
-      dIds.push(m[1]);
-    }
-    addCheck('A013', '§3.5 决策 ID 无重复', dDup.size === 0 ? 'pass' : 'warn', dDup.size === 0 ? `已登记 ${dIds.length} 条决策` : `发现重复决策 ID：${Array.from(dDup).join(', ')}`);
-    addCheck('A014', '剩余【待填】占位符巡检', todoMatches.length === 0 ? 'pass' : 'warn', todoMatches.length === 0 ? '0 处未填占位符' : `发现 ${todoMatches.length} 处【待填】`);
-  } else if (docType === 'status') {
-    const hasRealDate = /\b20\d{2}[-/.年]\d{1,2}[-/.月]\d{1,2}/.test(clean);
-    const hasDatePlaceholder = /YYYY[-/.]MM[-/.]DD/.test(clean);
-    addCheck('H005', 'STATUS 非模板且含真实日期', hasRealDate && !hasDatePlaceholder && clean.trim().length > 50 ? 'pass' : 'fail',
-      hasRealDate && !hasDatePlaceholder ? '已填写有效交接日期' : '仍含 YYYY-MM-DD 占位符或缺少真实日期');
-
-    const kb = (bytes / 1024).toFixed(1);
-    addCheck('A003', 'STATUS 体积 ≤ 40 KB', bytes <= 40 * 1024 ? 'pass' : 'warn', `当前 ${kb} KB（上限 40 KB）`);
-
-    const blocks = clean.split(/\n(?=##{1,2}\s+)/).filter(b => /^#{2,3}\s+(?:.*(?:Handoff|交接)|20\d{2}|T\d+)/i.test(b.trim()));
-    const over800 = blocks.slice(0, 5).filter(b => b.length > 800);
-    addCheck('A011', '最近 5 段交接 ≤ 800 字且四节齐', blocks.length > 0 && over800.length === 0 ? 'pass' : 'warn',
-      `识别到 ${blocks.length} 段交接，最近 5 段超 800 字：${over800.length} 段`);
-    addCheck('A014', '剩余【待填】占位符巡检', todoMatches.length === 0 ? 'pass' : 'warn', todoMatches.length === 0 ? '0 处未填占位符' : `发现 ${todoMatches.length} 处【待填】`);
-  } else if (docType === 'task_card') {
-    const gate = parseCardGate(text);
-    const kb = (bytes / 1024).toFixed(1);
-    addCheck('A006', '任务卡体积 ≤ 15 KB', bytes <= 15 * 1024 ? 'pass' : 'warn', `当前 ${kb} KB（上限 15 KB）`);
-    addCheck('A005', '派发与复核提示词完备', gate.hasExecPrompt ? 'pass' : 'warn',
-      `执行方提示词：${gate.hasExecPrompt ? '有' : '缺'}｜独立复核提示词：${gate.hasRevPrompt ? '有' : '缺'}`);
-    addCheck('A017', '跨家族独立复核门控', gate.overlap.length === 0 && !gate.issues.some(x => x.includes('UNKNOWN')) ? 'pass' : 'fail',
-      gate.issues.length ? gate.issues.join('；') : `执行方 [${gate.execFamilies.join('+') || '待填'}] vs 复核方 [${gate.revFamilies.join('+') || '待填'}]`);
-    addCheck('A014', '剩余【待填】占位符巡检', todoMatches.length === 0 ? 'pass' : 'warn', todoMatches.length === 0 ? '0 处未填占位符' : `发现 ${todoMatches.length} 处【待填】`);
-    return { docType, bytes, checks, gate };
-  } else if (docType === 'card_index') {
-    const kb = (bytes / 1024).toFixed(1);
-    addCheck('A003', '任务卡索引体积 ≤ 15 KB', bytes <= 15 * 1024 ? 'pass' : 'warn', `当前 ${kb} KB（上限 15 KB）`);
-    const hasMarkers = /<!--\s*cards:start\s*-->/.test(text) && /<!--\s*cards:end\s*-->/.test(text);
-    addCheck('SYNC', '包含 sync_board cards 同步标记', hasMarkers ? 'pass' : 'warn', hasMarkers ? '支持 sync_board.py 自动刷新' : '未发现 cards:start/end 标记');
-  } else {
-    addCheck('DOC', '文档类型识别', 'warn', '未识别为 AGENTS.md / STATUS.md / 任务卡 / 任务卡索引');
+function extractLinkOrPath(cell) {
+  const raw = String(cell || '').trim();
+  const lm = raw.match(/\[([^\]]+)\]\(([^)]+)\)/);
+  if (lm) {
+    return { label: lm[1].replace(/`/g, '').trim(), path: lm[2].trim() };
   }
-
-  return { docType, bytes, checks, gate: null };
+  const cm = raw.match(/`([^`]+)`/);
+  if (cm) {
+    return { label: cm[1].trim(), path: cm[1].trim() };
+  }
+  return { label: raw, path: raw };
 }
 
-export async function auditDocument(args, ctx) {
-  if (!args || !args.handle) return { message: '未收到文件句柄' };
+function extractDecisionIds(raw) {
+  const matches = String(raw || '').match(/\bD-\d+\b/gi) || [];
+  const out = [];
+  for (let i = 0; i < matches.length; i++) {
+    const norm = matches[i].toUpperCase();
+    if (!out.includes(norm)) out.push(norm);
+  }
+  return out;
+}
+
+function isEmptyCell(raw) {
+  const cleaned = String(raw || '').replace(/[*`\s]/g, '').toLowerCase();
+  return EMPTY_CELL_VALUES.has(cleaned);
+}
+
+function parseBoardItems(cleanText) {
+  const sec4 = extractSection(cleanText, /^4\.\s*下一步任务看板|^4\./);
+  const scope = sec4 || '';
+  const lines = scope.match(/^- \[[ xX]\]\s+.+$/gm) || [];
+  return lines.map(ln => {
+    const checked = /^- \[[xX]\]/.test(ln);
+    const body = ln.replace(/^- \[[ xX]\]\s+/, '').trim();
+    const heading = body.match(/^\*\*.*?\*\*\s*(?=——)/);
+    const sep = heading ? heading[0].length : body.lastIndexOf('——');
+    const titlePart = (sep < 0 ? body : body.slice(0, sep)).replace(/\*\*/g, '').trim();
+    const status = sep < 0 ? '' : body.slice(sep + 2).replace(/\*\*/g, '').trim();
+    const statusText = status || (checked ? '✅已收口' : '⬜可派');
+    const idMatch = titlePart.match(/\b(T\d+[a-z]?)\b/i);
+    const bucket = classifyStatus(statusText, checked);
+    return {
+      id: idMatch ? idMatch[1] : '',
+      title: titlePart,
+      status: statusText,
+      bucket,
+      checked,
+      isPlaceholder: isPlaceholderText(ln) || /\bT[xyz]\b/i.test(titlePart),
+    };
+  });
+}
+
+function parseDecisions(cleanText) {
+  const sec35 = extractSection(cleanText, /^3\.5\s*决策登记表|^3\.5\b/);
+  const table = parseMarkdownTable(sec35);
+  const headers = table.headers.map(h => h.replace(/[*`\s]/g, ''));
+
+  const findCol = (re, fallback) => {
+    const idx = headers.findIndex(h => re.test(h));
+    return idx !== -1 ? idx : fallback;
+  };
+  const idIdx = findCol(/^ID$/i, 0);
+  const statusIdx = findCol(/状态/, 1);
+  const titleIdx = findCol(/^决策/, 2);
+  const valIdx = findCol(/取值|口径/, 3);
+  const reasonIdx = findCol(/理由/, 4);
+  const dateIdx = findCol(/日期/, 5);
+  const replacesIdx = headers.findIndex(h => /取代了谁/.test(h));
+  const replacedByIdx = headers.findIndex(h => /被谁取代/.test(h));
+
+  const seen = new Set();
+  const duplicateIds = [];
+  const brokenSuperseded = [];
+  const chainIssues = [];
+  const byId = new Map();
+  let active = 0;
+  let superseded = 0;
+  let templateCount = 0;
+  const rows = [];
+
+  for (let i = 0; i < table.rows.length; i++) {
+    const r = table.rows[i];
+    const id = (r[idIdx] || '').replace(/[`*]/g, '').trim();
+    const title = (r[titleIdx] || '').replace(/`/g, '').trim();
+    // Exclude template example rows aligned with scripts/handoff_lib.py (empty ID, leading "【", or placeholder)
+    if (!id || id.startsWith('【') || isPlaceholderText(id) || isPlaceholderText(title)) {
+      templateCount += 1;
+      continue;
+    }
+    const normId = id.toUpperCase();
+    const status = (r[statusIdx] || '').replace(/[`*]/g, '').trim().toUpperCase();
+    const value = (r[valIdx] || '').replace(/`/g, '').trim();
+    const reason = (r[reasonIdx] || '').replace(/`/g, '').trim();
+    const date = (r[dateIdx] || '').replace(/`/g, '').trim();
+    const rawReplaces = replacesIdx !== -1 ? (r[replacesIdx] || '').replace(/`/g, '').trim() : '';
+    const rawReplacedBy = replacedByIdx !== -1 ? (r[replacedByIdx] || '').replace(/`/g, '').trim() : '';
+    const replacesIds = extractDecisionIds(rawReplaces);
+    const replacedByIds = extractDecisionIds(rawReplacedBy);
+
+    if (/^D-\d+$/i.test(normId)) {
+      if (seen.has(normId) && !duplicateIds.includes(normId)) {
+        duplicateIds.push(normId);
+      }
+      seen.add(normId);
+    } else {
+      chainIssues.push(`决策 ID 格式不规范（${id}，应为 D-xx）`);
+    }
+    if (status === 'ACTIVE') active += 1;
+    if (status === 'SUPERSEDED') superseded += 1;
+
+    const rowObj = {
+      id,
+      normId,
+      status,
+      title,
+      value,
+      reason,
+      date,
+      replaces: rawReplaces,
+      replacedBy: rawReplacedBy,
+      replacesIds,
+      replacedByIds,
+    };
+    rows.push(rowObj);
+    if (/^D-\d+$/i.test(normId) && !byId.has(normId)) {
+      byId.set(normId, rowObj);
+    }
+  }
+
+  // Bidirectional chain validation aligned with scripts/check_handoff.py check_decision_chain_a013
+  if (statusIdx !== -1 && replacedByIdx !== -1) {
+    const reportedPairs = new Set();
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.normId) continue;
+      if (r.status === 'SUPERSEDED' && r.replacedByIds.length === 0) {
+        brokenSuperseded.push(r.id);
+        chainIssues.push(`${r.id} 为 SUPERSEDED 但未填「被谁取代」`);
+      } else if (r.status === 'ACTIVE' && !isEmptyCell(r.replacedBy)) {
+        chainIssues.push(`${r.id} 为 ACTIVE 但填了「被谁取代」（${r.replacedBy}）`);
+      }
+
+      if (replacesIdx !== -1) {
+        for (let j = 0; j < r.replacesIds.length; j++) {
+          const target = r.replacesIds[j];
+          if (!byId.has(target)) continue; // target migrated out of table: do not flag
+          const tr = byId.get(target);
+          if (tr.status !== 'SUPERSEDED' || !tr.replacedByIds.includes(r.normId)) {
+            reportedPairs.add(`${r.normId}->${target}`);
+            chainIssues.push(
+              `${r.id}／${tr.id}（${r.id} 写取代 ${tr.id}，但 ${tr.id} 状态=${tr.status || '空'}、被谁取代=${tr.replacedBy || '空'}）`
+            );
+          }
+        }
+        if (r.status === 'SUPERSEDED') {
+          for (let k = 0; k < r.replacedByIds.length; k++) {
+            const newer = r.replacedByIds[k];
+            if (!byId.has(newer) || reportedPairs.has(`${newer}->${r.normId}`)) continue;
+            const nr = byId.get(newer);
+            if (!nr.replacesIds.includes(r.normId)) {
+              reportedPairs.add(`${newer}->${r.normId}`);
+              chainIssues.push(
+                `${nr.id}／${r.id}（${r.id} 写被 ${nr.id} 取代，但 ${nr.id} 取代了谁=${nr.replaces || '空'}）`
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    exists: /##\s*3\.5\s*决策登记表/.test(cleanText) || (sec35.length > 0 && table.headers.length > 0),
+    total: rows.length,
+    active,
+    superseded,
+    templateCount,
+    duplicateIds,
+    brokenSuperseded,
+    chainIssues,
+    hasSplitTable: table.hasSplitTable,
+    splitRows: table.splitRows,
+    rows,
+  };
+}
+
+function parseTldrAndBlockers(cleanText) {
+  const topBlock = cleanText.split(/\n##\s+1\./)[0] || '';
+  const tldrLines = topBlock
+    .split('\n')
+    .filter(l => /^>\s*-\s*/.test(l.trim()))
+    .map(l => l.trim().replace(/^>\s*-\s*/, '').replace(/\*\*/g, '').trim());
+
+  let hasBlocker = false;
+  let blockerText = '';
+
+  for (let i = 0; i < tldrLines.length; i++) {
+    const bm = tldrLines[i].match(/^(?:当前)?阻塞\s*[:：]\s*(.*)$/);
+    if (bm) {
+      if (isSubstantiveBlocker(bm[1])) {
+        hasBlocker = true;
+        blockerText = bm[1].trim();
+      }
+    }
+  }
+
+  if (!hasBlocker) {
+    const sec3 = extractSection(cleanText, /^3\.\s*现在在哪|^3\./);
+    const sec3Lines = sec3.split('\n');
+    let inBlockerBlock = false;
+    for (let j = 0; j < sec3Lines.length; j++) {
+      const ln = sec3Lines[j];
+      if (/^-\s*\*{0,2}阻塞\*{0,2}/.test(ln.trim())) {
+        inBlockerBlock = true;
+        const inlineM = ln.match(/阻塞[^:：]*[:：]\s*(.+)$/);
+        if (inlineM && isSubstantiveBlocker(inlineM[1])) {
+          hasBlocker = true;
+          blockerText = inlineM[1].replace(/\*\*/g, '').trim();
+          break;
+        }
+        continue;
+      }
+      if (inBlockerBlock) {
+        if (/^-\s+/.test(ln)) {
+          inBlockerBlock = false;
+          continue;
+        }
+        const subM = ln.match(/^\s+-\s+(.+)$/);
+        if (subM && isSubstantiveBlocker(subM[1])) {
+          hasBlocker = true;
+          blockerText = subM[1].replace(/\*\*/g, '').trim();
+          break;
+        }
+      }
+    }
+  }
+
+  const hasTldrHeader = /TL;DR/i.test(topBlock);
+  const tldrHasTodo = /【待填|\[TODO\]|<TODO>/i.test(topBlock);
+
+  return {
+    lines: tldrLines,
+    hasTldrHeader,
+    tldrHasTodo,
+    hasBlocker,
+    blockerText,
+  };
+}
+
+function parseRootAgents(cleanText) {
+  const secProject = extractSection(cleanText, /^当前课题/);
+  const project = { name: '', stage: '', nextDep: '', blocker: '', hasBlocker: false };
+  const pLines = secProject.split('\n');
+  for (let i = 0; i < pLines.length; i++) {
+    const ln = pLines[i].replace(/\*\*/g, '').trim();
+    const nm = ln.match(/^-\s*课题名称\s*[:：]\s*(.*)$/);
+    if (nm) project.name = nm[1].trim();
+    const sm = ln.match(/^-\s*当前阶段\s*[:：]\s*(.*)$/);
+    if (sm) project.stage = sm[1].trim();
+    const dm = ln.match(/^-\s*下一步依赖\s*[:：]\s*(.*)$/);
+    if (dm) project.nextDep = dm[1].trim();
+    const bm = ln.match(/^-\s*(?:跨线)?阻塞\s*[:：]\s*(.*)$/);
+    if (bm) {
+      project.blocker = bm[1].trim();
+      project.hasBlocker = isSubstantiveBlocker(bm[1]);
+    }
+  }
+
+  const secLines = extractSection(cleanText, /^线目录索引/);
+  const tbl = parseMarkdownTable(secLines);
+  const allLines = tbl.rows.map(r => {
+    const name = (r[0] || '').replace(/\*\*/g, '').trim();
+    const dir = extractLinkOrPath(r[1] || '').path;
+    const agents = extractLinkOrPath(r[2] || '');
+    const status = extractLinkOrPath(r[3] || '');
+    const cards = extractLinkOrPath(r[4] || '');
+    const note = (r[5] || '').trim();
+    const isPlaceholder =
+      isPlaceholderText(name) ||
+      isPlaceholderText(dir) ||
+      isPlaceholderText(agents.path) ||
+      isPlaceholderText(note);
+    return {
+      name,
+      dir,
+      agentsPath: agents.path,
+      statusPath: status.path,
+      cardsPath: cards.path,
+      note,
+      isPlaceholder,
+    };
+  });
+  const realLines = allLines.filter(l => !l.isPlaceholder && Boolean(l.agentsPath));
+
+  return {
+    project,
+    secProject,
+    allLines,
+    lines: realLines,
+    templateCount: allLines.length - realLines.length,
+    hasSplitTable: tbl.hasSplitTable,
+    splitRows: tbl.splitRows,
+  };
+}
+
+function parseCardIndex(cleanText) {
+  const secList = extractSection(cleanText, /^任务卡清单/);
+  const tbl = parseMarkdownTable(secList || cleanText);
+  const allCards = tbl.rows.map(r => {
+    const id = (r[0] || '').replace(/[`*]/g, '').trim();
+    const title = (r[1] || '').replace(/\*\*/g, '').trim();
+    const status = (r[2] || '').trim();
+    const dep = (r[3] || '').trim();
+    const fileInfo = extractLinkOrPath(r[4] || '');
+    const bucket = classifyStatus(status, false);
+    const isPlaceholder =
+      isPlaceholderText(title) ||
+      /^T[xyz]$/i.test(id);
+    return {
+      id,
+      title,
+      status,
+      bucket,
+      dep,
+      fileLabel: fileInfo.label,
+      filePath: fileInfo.path,
+      isPlaceholder,
+    };
+  });
+  const realCards = allCards.filter(c => !c.isPlaceholder);
+  return {
+    headers: tbl.headers,
+    allCards,
+    cards: realCards,
+    templateCount: allCards.length - realCards.length,
+    hasSplitTable: tbl.hasSplitTable,
+    splitRows: tbl.splitRows,
+  };
+}
+
+export function analyzeOverview(name, text, sizeBytes) {
+  const raw = String(text || '');
+  const noFences = stripFencesOnly(raw);
+  const clean = stripFencesAndComments(raw);
+  const docType = classifyDocType(name, clean);
+  const bytes = typeof sizeBytes === 'number' && Number.isFinite(sizeBytes)
+    ? sizeBytes
+    : new TextEncoder().encode(raw).length;
+
+  const todoMatches = clean.match(/【待填[^】]*】/g) || [];
+  const todos = todoMatches.length;
+  const checks = [];
+  const addCheck = (code, title, status, detail) => {
+    checks.push({ code, title, status, detail });
+  };
+
+  let stats = null;
+  let decisions = null;
+  let tldr = null;
+  let lines = [];
+  let project = null;
+  let cards = [];
+
+  if (docType === 'agents') {
+    tldr = parseTldrAndBlockers(clean);
+    const allBoardItems = parseBoardItems(clean);
+    const realBoardItems = allBoardItems.filter(it => !it.isPlaceholder);
+    stats = computeCardStats(realBoardItems);
+    decisions = parseDecisions(clean);
+
+    const h004Ok = tldr.hasTldrHeader && !tldr.tldrHasTodo && tldr.lines.length > 0;
+    addCheck(
+      'H004',
+      'TL;DR 速读区已填写',
+      h004Ok ? 'pass' : 'fail',
+      h004Ok ? `已填写 ${tldr.lines.length} 条速读要点` : '缺少 TL;DR 或仍含【待填】占位符'
+    );
+
+    const h008Ok = realBoardItems.length > 0;
+    addCheck(
+      'H008',
+      '§4 任务看板存在真实条目',
+      h008Ok ? 'pass' : 'fail',
+      h008Ok
+        ? `共 ${stats.total} 张卡，已收口 ${stats.done} 张（${stats.completionPct}%）`
+        : '§4 任务看板为空或仅含示例占位行'
+    );
+
+    addCheck(
+      'A001',
+      '§3.5 决策登记表存在',
+      decisions.exists ? 'pass' : 'warn',
+      decisions.exists
+        ? (decisions.total > 0
+          ? `共 ${decisions.total} 条（ACTIVE ${decisions.active} / SUPERSEDED ${decisions.superseded}）`
+          : '0 条已登记决策')
+        : '未检测到 §3.5 决策登记表'
+    );
+
+    const kb = (bytes / 1024).toFixed(1);
+    addCheck(
+      'A003',
+      '入口体积 ≤ 25 KB',
+      bytes <= 25 * 1024 ? 'pass' : 'warn',
+      `当前 ${kb} KB（上限 25 KB）`
+    );
+
+    const a013Ok = decisions.duplicateIds.length === 0 && decisions.chainIssues.length === 0 && !decisions.hasSplitTable;
+    const a013Parts = [];
+    if (decisions.duplicateIds.length > 0) a013Parts.push(`重复 ID：${decisions.duplicateIds.join(', ')}`);
+    if (decisions.chainIssues.length > 0) a013Parts.push(...decisions.chainIssues.slice(0, 4));
+    if (decisions.hasSplitTable) a013Parts.push(`决策表存在空行分断（另有 ${decisions.splitRows} 行未并入）`);
+    addCheck(
+      'A013',
+      '§3.5 决策 ID 无重复且取代链自洽',
+      a013Ok ? 'pass' : 'warn',
+      a013Ok
+        ? (decisions.total > 0 ? `已核验 ${decisions.total} 条决策` : '0 条已登记决策')
+        : a013Parts.join('；')
+    );
+
+    addCheck(
+      'A014',
+      '剩余【待填】占位符巡检',
+      todos === 0 ? 'pass' : 'warn',
+      todos === 0 ? '0 处未填占位符' : `发现 ${todos} 处【待填】占位符`
+    );
+  } else if (docType === 'root_agents') {
+    const rootParsed = parseRootAgents(clean);
+    project = rootParsed.project;
+    lines = rootParsed.lines;
+
+    const h004Ok = rootParsed.secProject.length > 0 && !isPlaceholderText(rootParsed.secProject) && Boolean(project.name);
+    addCheck(
+      'H004',
+      '当前课题概况已填写',
+      h004Ok ? 'pass' : 'fail',
+      h004Ok ? `课题：${project.name}` : '缺少「## 当前课题」或仍含【待填】占位符'
+    );
+
+    const h008Ok = lines.length > 0;
+    addCheck(
+      'H008',
+      '线目录索引非空',
+      h008Ok ? 'pass' : 'fail',
+      h008Ok ? `已登记 ${lines.length} 条研究/工程线` : '线目录索引为空或仅含占位示例行'
+    );
+
+    const kb = (bytes / 1024).toFixed(1);
+    addCheck(
+      'A003',
+      '根索引体积 ≤ 25 KB',
+      bytes <= 25 * 1024 ? 'pass' : 'warn',
+      `当前 ${kb} KB（上限 25 KB）`
+    );
+
+    addCheck(
+      'A014',
+      '剩余【待填】占位符巡检',
+      todos === 0 ? 'pass' : 'warn',
+      todos === 0 ? '0 处未填占位符' : `发现 ${todos} 处【待填】占位符`
+    );
+    if (rootParsed.hasSplitTable) {
+      addCheck('TABLE', '线目录索引表完整性', 'warn', `检测到表后存在 ${rootParsed.splitRows} 行未合并表格行，请核对是否被空行截断`);
+    }
+  } else if (docType === 'card_index') {
+    const idxParsed = parseCardIndex(clean);
+    cards = idxParsed.cards;
+    stats = computeCardStats(cards);
+
+    const h008Ok = cards.length > 0;
+    addCheck(
+      'H008',
+      '任务卡清单存在真实条目',
+      h008Ok ? 'pass' : 'fail',
+      h008Ok
+        ? `共 ${stats.total} 张卡，已收口 ${stats.done} 张，未收口 ${stats.open} 张`
+        : '任务卡清单为空或仅含示例占位行'
+    );
+
+    const kb = (bytes / 1024).toFixed(1);
+    addCheck(
+      'A003',
+      '任务卡索引体积 ≤ 15 KB',
+      bytes <= 15 * 1024 ? 'pass' : 'warn',
+      `当前 ${kb} KB（上限 15 KB）`
+    );
+
+    const hasSyncMarkers = /<!--\s*cards:start\s*-->/.test(noFences) && /<!--\s*cards:end\s*-->/.test(noFences);
+    addCheck(
+      'SYNC',
+      '包含 sync_board cards 同步标记',
+      hasSyncMarkers ? 'pass' : 'warn',
+      hasSyncMarkers ? '支持 sync_board.py 自动刷新' : '未发现 cards:start/end 同步标记'
+    );
+
+    addCheck(
+      'A014',
+      '剩余【待填】占位符巡检',
+      todos === 0 ? 'pass' : 'warn',
+      todos === 0 ? '0 处未填占位符' : `发现 ${todos} 处【待填】占位符`
+    );
+    if (idxParsed.hasSplitTable) {
+      addCheck('TABLE', '任务卡清单表完整性', 'warn', `检测到表后存在 ${idxParsed.splitRows} 行未合并表格行，请核对是否被空行截断以免漏计`);
+    }
+  } else {
+    addCheck('DOC', '文档入口识别', 'warn', '当前文件不属于 AGENTS.md / ROOT_AGENTS.md / 任务卡_README.md');
+  }
+
+  const summary = {
+    pass: checks.filter(c => c.status === 'pass').length,
+    warn: checks.filter(c => c.status === 'warn').length,
+    fail: checks.filter(c => c.status === 'fail').length,
+    total: checks.length,
+  };
+
+  const healthLabel = summary.fail > 0
+    ? `❌ ${summary.fail} 阻断`
+    : (summary.warn > 0 ? `⚠️ ${summary.warn} 提醒` : `✅ ${summary.pass}/${summary.total} 通过`);
+
+  let message = '';
+  if (docType === 'agents') {
+    const blockNote = tldr && tldr.hasBlocker ? ` · 🚧 有阻塞` : '';
+    message = `[AGENTS.md] 任务 ${stats.done}/${stats.total} 已收口 (${stats.completionPct}%) · 未收口 ${stats.open} · 待复核 ${stats.waitingReview}${blockNote} · 体检 ${healthLabel}`;
+  } else if (docType === 'root_agents') {
+    const blockNote = project && project.hasBlocker ? ` · 🚧 跨线阻塞` : '';
+    message = `[ROOT_AGENTS.md] 共 ${lines.length} 条线${blockNote} · 体检 ${healthLabel}`;
+  } else if (docType === 'card_index') {
+    message = `[任务卡_README.md] 任务 ${stats.done}/${stats.total} 已收口 (${stats.completionPct}%) · 未收口 ${stats.open} · 待复核 ${stats.waitingReview} · 体检 ${healthLabel}`;
+  } else {
+    message = `[${docType}] 体检 ${healthLabel}`;
+  }
+
+  return {
+    docType,
+    bytes,
+    todos,
+    stats,
+    decisions,
+    tldr,
+    project,
+    lines,
+    cards,
+    checks,
+    summary,
+    message,
+  };
+}
+
+export async function summarizeOverview(args, ctx) {
+  if (!args || !args.handle || !ctx || !ctx.artifact) {
+    return { message: '未收到有效文件句柄' };
+  }
   const [file, info] = await Promise.all([
     ctx.artifact.text(args.handle),
     ctx.artifact.info ? ctx.artifact.info(args.handle) : Promise.resolve({}),
   ]);
-  const name = (info && (info.name || info.path)) || '';
-  const res = runAudit(name, (file && file.text) || '', info && info.size);
-  const fails = res.checks.filter(c => c.status === 'fail').length;
-  const warns = res.checks.filter(c => c.status === 'warn').length;
-  const passes = res.checks.filter(c => c.status === 'pass').length;
-  const badge = fails > 0 ? `❌ ${fails} 项阻断` : warns > 0 ? `⚠️ ${warns} 项提醒` : '✅ 全部通过';
-  return {
-    ...res,
-    message: `[${res.docType}] ${badge}（通过 ${passes} · 提醒 ${warns} · 阻断 ${fails}）`,
-  };
-}
-
-export async function checkReviewGate(args, ctx) {
-  if (!args || !args.handle) return { message: '未收到任务卡文件句柄' };
-  const file = await ctx.artifact.text(args.handle);
-  const gate = parseCardGate((file && file.text) || '');
-  let msg = '';
-  if (gate.readyForReview) {
-    msg = `✅ 放行独立复核｜执行方家族：[${gate.execFamilies.join('+')}]，可安全开新会话做跨家族冷读复核`;
-  } else if (gate.overlap.length > 0) {
-    msg = `❌ 跨家族互斥阻断：执行方与复核方家族重叠（${gate.overlap.join(' / ')}）`;
-  } else if (gate.issues.length > 0) {
-    msg = `⚠️ 门控未满足：${gate.issues.slice(0, 2).join('；')}`;
-  } else {
-    msg = `ℹ️ 当前状态「${gate.status}」（需切换为 🟡待复核 才触发复核派发）`;
-  }
-  return { gate, message: msg };
+  const name = (info && (info.path || info.name)) || '';
+  const text = (file && file.text) || '';
+  return analyzeOverview(name, text, info && info.size);
 }
 
 export async function pingToggleRaw() {
-  return { message: '已在多 Agent 视图中切换渲染 / 源码模式' };
+  return { message: '已在多 Agent 总览视图中切换渲染 / 源码模式' };
 }
