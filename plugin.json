@@ -1,0 +1,216 @@
+{
+  "name": "multi-agent-project",
+  "version": "0.1.0",
+  "description": "Cross-agent project coordination workbench for Mira: visual AGENTS.md Kanban & Decision Registry viewer, Task Card cross-family review gate checker, STATUS.md handoff timeline, one-click cold-read review handoff, right-bar quickstart & card generator app, and the bundled /multi-agent-project skill.",
+  "author": {
+    "name": "aduhappy",
+    "url": "https://github.com/aduhappy"
+  },
+  "homepage": "https://github.com/aduhappy/multi-agent-project-plugin",
+  "repository": "https://github.com/aduhappy/multi-agent-project-plugin",
+  "license": "MIT",
+  "keywords": [
+    "multi-agent",
+    "agents-md",
+    "workflow",
+    "kanban",
+    "code-review",
+    "handoff",
+    "collaboration",
+    "project-management"
+  ],
+  "extensions": {
+    "pro.mira": {
+      "apiVersion": 1,
+      "displayName": "Multi-Agent Workbench",
+      "displayNameZh": "多 Agent 协同工作台",
+      "descriptionZh": "跨智能体项目协同看板与门控工作台：可视化浏览 AGENTS.md（决策表/看板/铁律）、任务卡（状态徽章/跨家族复核红绿灯/一键复制提示词）与 STATUS.md 交接时间线，内置 H/A 规则实时自检面板、一键开新会话冷读复核动作、右栏三步上手与模板生成器，并随包安装 /multi-agent-project 技能。",
+      "icon": "pro.mira/icon.png",
+      "cover": "pro.mira/cover.png",
+      "screenshots": [
+        {
+          "src": "pro.mira/screenshots/shot-1-agents.png",
+          "caption": "Visual AGENTS.md dashboard with TL;DR status strip, filterable Decision Registry, progress Kanban, and clickable file links",
+          "captionZh": "AGENTS.md 可视化总览：TL;DR 状态条、可筛选 §3.5 决策登记表、任务看板进度条与一键跳转文档"
+        },
+        {
+          "src": "pro.mira/screenshots/shot-2-taskcard.png",
+          "caption": "Task Card workbench with live Cross-Family Review Gate indicator, provenance badges, locked criteria highlights, and one-click cold-read review handoff",
+          "captionZh": "任务卡工作台：状态徽章、跨家族复核门控红绿灯、锁定判据高亮与一键开新会话零上下文冷读复核"
+        },
+        {
+          "src": "pro.mira/screenshots/shot-3-app.png",
+          "caption": "Right-bar Multi-Agent Workbench app with 3-step quickstart, live compliance sandbox, and interactive Task Card generator",
+          "captionZh": "右栏多 Agent 协同助手：三步上手引导、实时合规体检沙箱与交互式任务卡模板生成器"
+        }
+      ],
+      "permissions": [
+        "artifact:read",
+        "artifact:handoff"
+      ],
+      "functions": {
+        "entry": "pro.mira/functions.js",
+        "timeoutSec": 15
+      },
+      "contributes": {
+        "viewers": [
+          {
+            "id": "workbench-viewer",
+            "title": "Multi-Agent Doc Viewer",
+            "titleZh": "多 Agent 协同视图",
+            "files": {
+              "patterns": [
+                "AGENTS.md",
+                "ROOT_AGENTS.md",
+                "STATUS.md",
+                "T*_*.md",
+                "任务卡_README.md"
+              ]
+            },
+            "mode": "view",
+            "ui": "pro.mira/ui/viewer.html",
+            "surfaces": [
+              "desktop",
+              "web",
+              "phone"
+            ]
+          }
+        ],
+        "panels": [
+          {
+            "id": "audit-panel",
+            "title": "Handoff & Gate Inspector",
+            "titleZh": "门控与合规体检",
+            "files": {
+              "patterns": [
+                "AGENTS.md",
+                "ROOT_AGENTS.md",
+                "STATUS.md",
+                "T*_*.md",
+                "任务卡_README.md"
+              ]
+            },
+            "ui": "pro.mira/ui/panel.html",
+            "surfaces": [
+              "desktop",
+              "web"
+            ]
+          }
+        ],
+        "actions": [
+          {
+            "id": "audit-doc",
+            "title": "Run Compliance Audit",
+            "titleZh": "一键合规体检",
+            "files": {
+              "patterns": [
+                "AGENTS.md",
+                "ROOT_AGENTS.md",
+                "STATUS.md",
+                "T*_*.md",
+                "任务卡_README.md"
+              ]
+            },
+            "run": {
+              "fn": "auditDocument"
+            }
+          },
+          {
+            "id": "check-review-gate",
+            "title": "Check Cross-Family Gate",
+            "titleZh": "校验跨家族复核门控",
+            "files": {
+              "patterns": [
+                "T*_*.md"
+              ]
+            },
+            "run": {
+              "fn": "checkReviewGate"
+            }
+          },
+          {
+            "id": "handoff-execute",
+            "title": "Dispatch Executor (New Session)",
+            "titleZh": "开新会话执行本卡",
+            "files": {
+              "patterns": [
+                "T*_*.md"
+              ]
+            },
+            "writes": true,
+            "confirmZh": "将打开一个新会话作为本任务卡的执行方并按卡面要求推进工作，确认继续？",
+            "run": {
+              "agent": {
+                "prompt": "请作为任务卡 {name}（路径：{file}）的执行方。先读项目根目录 AGENTS.md（尤其 §3.5 决策登记表、§5 铁律、§7 环境）、文档/协作规矩.md 的执行方须知与任务卡全文，严格按卡面「📋 执行方派发提示词」推进；不得修改标 🔒 的定义与判据。开工先将卡面状态改为「⏳执行中」，收工按规矩回写「进度回写」与 STATUS.md 并在结尾用大白话汇报结果与闸门核对情况。附加上下文：{selection}",
+                "to": "new"
+              }
+            }
+          },
+          {
+            "id": "handoff-review",
+            "title": "Cold-Read Independent Review (New Session)",
+            "titleZh": "开新会话零上下文冷读复核",
+            "files": {
+              "patterns": [
+                "T*_*.md"
+              ]
+            },
+            "run": {
+              "agent": {
+                "prompt": "请作为任务卡 {name}（路径：{file}）的独立复核方（只读、零上下文冷读）。第一步先自报你的模型与家族，并核对卡面「进度回写」中执行方声明的全部模型家族：若你的家族与执行方任一家族重叠，或执行方家族为空/UNKNOWN，请立即停止并报错。确认跨家族互斥后，严格按卡面「📋 独立复核方派发提示词」先冷读交付物再独立重算，输出两节式复核报告（## 会出错 / ## 建议，末行单独写 PASS 或 NEEDS_FIX），完成后回写卡面复核方行与 STATUS.md。附加上下文：{selection}",
+                "to": "new"
+              }
+            }
+          },
+          {
+            "id": "handoff-init-fix",
+            "title": "Audit & Fill Skeleton with Agent",
+            "titleZh": "交由智能体诊断补齐骨架",
+            "files": {
+              "patterns": [
+                "AGENTS.md",
+                "ROOT_AGENTS.md",
+                "STATUS.md"
+              ]
+            },
+            "run": {
+              "agent": {
+                "prompt": "请调用 /multi-agent-project 技能的诊断与增量补齐流程，检查文件 {name}（路径：{file}）及其所属项目的协同骨架（AGENTS.md、STATUS.md、文档/协作规矩.md、任务卡与 scripts/），列出未填占位符、超限体积或缺失件，先给出最小改动清单待确认后再动手（绝不覆盖已有有效内容）。附加关注：{selection}",
+                "to": "source"
+              }
+            }
+          }
+        ],
+        "apps": [
+          {
+            "id": "workbench",
+            "title": "Multi-Agent Workbench",
+            "titleZh": "多 Agent 协同工作台",
+            "ui": "pro.mira/ui/app.html",
+            "surfaces": [
+              "desktop",
+              "web"
+            ]
+          }
+        ],
+        "commands": [
+          {
+            "id": "toggle-raw",
+            "title": "Multi-Agent Viewer: Toggle Raw Markdown",
+            "titleZh": "多 Agent 视图：切换渲染/源码",
+            "run": {
+              "fn": "pingToggleRaw"
+            }
+          }
+        ],
+        "keybindings": [
+          {
+            "command": "toggle-raw",
+            "key": "mod+shift+m",
+            "when": "viewer"
+          }
+        ]
+      }
+    }
+  }
+}

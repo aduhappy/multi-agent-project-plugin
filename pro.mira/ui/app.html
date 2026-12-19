@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>多 Agent 协同工作台</title>
+  <style>
+    :root {
+      --bg: var(--background, #f8fafc);
+      --fg: var(--foreground, #0f172a);
+      --surface: var(--card, #ffffff);
+      --muted-bg: var(--muted, #f1f5f9);
+      --muted-fg: var(--muted-foreground, #64748b);
+      --line: var(--border, #e2e8f0);
+      --brand: var(--primary, #2563eb);
+      --brand-fg: var(--primary-foreground, #ffffff);
+      --sec: var(--secondary, #eef2ff);
+      --danger: var(--destructive, #dc2626);
+      --ok: #16a34a;
+      --warn: #d97706;
+      --sans: var(--font-sans, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif);
+      --mono: var(--font-mono, "Cascadia Code", "JetBrains Mono", Consolas, monospace);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--fg);
+      font-family: var(--sans); font-size: 13px; line-height: 1.5;
+    }
+    .app { display: flex; flex-direction: column; height: 100%; }
+    .header {
+      padding: 12px 14px 8px; border-bottom: 1px solid var(--line); background: var(--surface);
+    }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+    .ver { font-size: 11px; color: var(--brand); background: var(--sec); padding: 2px 7px; border-radius: 999px; font-weight: 600; }
+    .brand-sub { font-size: 11.5px; color: var(--muted-fg); margin-top: 3px; }
+    .tabs { display: flex; gap: 4px; margin-top: 10px; }
+    .tab {
+      flex: 1; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--line);
+      background: var(--muted-bg); color: var(--muted-fg); font-size: 12px; font-weight: 600;
+      cursor: pointer; text-align: center;
+    }
+    .tab.active { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
+    .pane { flex: 1; overflow: auto; padding: 12px 14px 20px; display: none; flex-direction: column; gap: 10px; }
+    .pane.active { display: flex; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    }
+    .step-row { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-top: 1px solid var(--line); }
+    .step-row:first-of-type { border-top: none; padding-top: 2px; }
+    .num {
+      width: 22px; height: 22px; border-radius: 999px; background: var(--brand); color: var(--brand-fg);
+      display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; flex-shrink: 0;
+    }
+    .st-title { font-weight: 650; font-size: 12.5px; }
+    .st-desc { font-size: 11.5px; color: var(--muted-fg); margin-top: 2px; }
+    .cmd-list { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
+    .cmd-item {
+      border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--bg);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .cmd-text { font-family: var(--mono); font-size: 11.5px; word-break: break-all; }
+    .btn {
+      padding: 5px 10px; border-radius: 7px; border: 1px solid var(--line);
+      background: var(--surface); color: var(--fg); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn:hover { background: var(--muted-bg); }
+    .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
+    .btn.primary:hover { opacity: .92; }
+    textarea, input, select {
+      width: 100%; border: 1px solid var(--line); border-radius: 7px;
+      background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 12px;
+      padding: 7px 9px; outline: none;
+    }
+    textarea { font-family: var(--mono); resize: vertical; min-height: 120px; }
+    input:focus, textarea:focus, select:focus { border-color: var(--brand); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field label { display: block; font-size: 11px; color: var(--muted-fg); margin-bottom: 3px; font-weight: 600; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .chip {
+      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--line); background: var(--muted-bg);
+    }
+    .chip.ok { background: rgba(22,163,74,.12); color: var(--ok); border-color: rgba(22,163,74,.32); }
+    .chip.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
+    .chip.fail { background: rgba(220,38,38,.12); color: var(--danger); border-color: rgba(220,38,38,.32); }
+    .result-row {
+      display: flex; align-items: flex-start; gap: 7px; padding: 5px 0; border-top: 1px solid var(--line);
+    }
+    .result-row:first-of-type { border-top: none; }
+    .dot { width: 8px; height: 8px; border-radius: 999px; margin-top: 5px; flex-shrink: 0; }
+    .dot.pass { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.fail { background: var(--danger); }
+    .out-box {
+      background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px;
+      padding: 9px; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap;
+      max-height: 220px; overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="brand-row">
+        <div class="brand-title">🧩 多 Agent 协同工作台</div>
+        <span class="ver">v0.1.0 · 内置技能</span>
+      </div>
+      <div class="brand-sub">唯一真相源 AGENTS.md + 任务卡双提示词 + 跨家族冷读复核门控</div>
+      <div class="tabs">
+        <button class="tab active" data-tab="start">三步上手</button>
+        <button class="tab" data-tab="sandbox">门控体检沙箱</button>
+        <button class="tab" data-tab="builder">任务卡生成器</button>
+      </div>
+    </div>
+
+    <!-- Tab 1: Quickstart -->
+    <div class="pane active" id="pane-start">
+      <div class="card">
+        <div class="st-title" style="margin-bottom:6px;">🚀 三步启用跨软件多 Agent 协同</div>
+        <div class="step-row">
+          <div class="num">1</div>
+          <div>
+            <div class="st-title">对话里调用 /multi-agent-project 建骨架</div>
+            <div class="st-desc">在任意工作区发送 <code>/multi-agent-project</code>，通过逐题对齐拍板边界，自动生成 <code>AGENTS.md</code>、<code>STATUS.md</code>、<code>文档/协作规矩.md</code>、任务卡模板与 6 个零依赖自检脚本。</div>
+          </div>
+        </div>
+        <div class="step-row">
+          <div class="num">2</div>
+          <div>
+            <div class="st-title">点开 AGENTS.md / 任务卡自动切入协同视图</div>
+            <div class="st-desc">打开 <code>AGENTS.md</code>、<code>STATUS.md</code> 或 <code>T*_*.md</code>，自动渲染决策表筛选、任务进度看板、锁定判据高亮与右侧实时 H/A 规则体检面板。</div>
+          </div>
+        </div>
+        <div class="step-row">
+          <div class="num">3</div>
+          <div>
+            <div class="st-title">一键开新会话执行 &amp; 跨家族零上下文冷读复核</div>
+            <div class="st-desc">执行方收工置 <code>🟡待复核</code> 后，确认门控亮绿灯，点顶部或侧栏「开新会话零上下文冷读复核」一键投递异家族独立复核。</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="st-title">💬 常用对话快捷指令（点击复制）</div>
+        <div class="cmd-list" id="cmdList"></div>
+      </div>
+
+      <div class="card">
+        <div class="st-title">⚖️ 跨模型家族复核速查表</div>
+        <div class="st-desc" style="margin-top:3px;">论文结论、头条数字与关键建模任务，执行方与复核方必须属于不同模型家族：</div>
+        <div class="chip-row">
+          <span class="chip">Google · Gemini</span>
+          <span class="chip">Anthropic · Claude</span>
+          <span class="chip">OpenAI · Codex/GPT</span>
+          <span class="chip">DeepSeek</span>
+          <span class="chip">GLM · 智谱</span>
+          <span class="chip">Moonshot · Kimi</span>
+          <span class="chip">Alibaba · Qwen</span>
+          <span class="chip">Cognition · SWE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab 2: Live Gate Sandbox -->
+    <div class="pane" id="pane-sandbox">
+      <div class="card">
+        <div class="brand-row" style="margin-bottom:6px;">
+          <span class="st-title">🧪 粘贴任意任务卡或 AGENTS.md 即时体检</span>
+        </div>
+        <div class="chip-row" style="margin-bottom:8px;">
+          <button class="btn" id="loadPassSample">载入绿灯示例</button>
+          <button class="btn" id="loadConflictSample">载入同家族冲突示例</button>
+          <button class="btn" id="loadAgentsSample">载入 AGENTS 示例</button>
+        </div>
+        <textarea id="sandboxInput" placeholder="在此粘贴任务卡（T1_xxx.md）或 AGENTS.md 内容…"></textarea>
+        <div style="margin-top:8px; display:flex; gap:6px;">
+          <button class="btn primary" id="btnRunSandbox" style="flex:1;">立即运行门控与合规检查</button>
+        </div>
+      </div>
+      <div class="card" id="sandboxResult">
+        <div class="st-desc">点击上方示例按钮或粘贴内容后点击「立即运行」查看逐项检查结果。</div>
+      </div>
+    </div>
+
+    <!-- Tab 3: Task Card Builder -->
+    <div class="pane" id="pane-builder">
+      <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+        <div class="st-title">📝 交互式生成标准任务卡（含双提示词）</div>
+        <div class="form-grid">
+          <div class="field">
+            <label>卡号</label>
+            <input id="fId" value="T1" />
+          </div>
+          <div class="field">
+            <label>依赖卡号</label>
+            <input id="fDep" value="无" />
+          </div>
+        </div>
+        <div class="field">
+          <label>任务名称（大白话：做什么、回答什么）</label>
+          <input id="fTitle" value="数据底座盘点与核心口径核验" />
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>产物类型</label>
+            <select id="fType">
+              <option value="分析建模">分析建模</option>
+              <option value="头条数字" selected>头条数字</option>
+              <option value="数据与出图">数据与出图</option>
+              <option value="格式整理">格式整理</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>复核要求</label>
+            <select id="fReview">
+              <option value="跨家族" selected>跨家族</option>
+              <option value="独立">独立</option>
+              <option value="可选">可选</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>🔒 锁定边界 / 只读保护路径</label>
+          <input id="fLock" value="原始数据目录 data/raw/ 严格只读；随机种子固定 seed=42" />
+        </div>
+        <div class="field">
+          <label>产物输出路径</label>
+          <input id="fOut" value="results/T1_summary.csv 与 文档/T1_结论说明.md" />
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn primary" id="btnGenCard" style="flex:1;">生成任务卡 Markdown</button>
+          <button class="btn" id="btnCopyCard">复制全文</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="brand-row" style="margin-bottom:6px;">
+          <span class="st-title">生成预览</span>
+          <span class="st-desc" id="genFileName">文档/任务卡/T1_数据底座盘点与核心口径核验.md</span>
+        </div>
+        <div class="out-box" id="genPreview"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var FAMILY_RULES = [
+        ['Cognition', ['cognition', 'swe-2', 'swe2', 'devin']],
+        ['DeepSeek', ['deepseek']],
+        ['Google', ['google', 'gemini', 'antigravity']],
+        ['OpenAI', ['openai', 'codex', 'gpt-', 'gpt4', 'gpt5', 'gpt6', 'o1-', 'o3-', 'o4-']],
+        ['Anthropic', ['anthropic', 'claude']],
+        ['GLM', ['glm', 'zhipu', '智谱', 'zcode']],
+        ['Moonshot', ['kimi', 'moonshot']],
+        ['Alibaba', ['qwen', '通义', 'alibaba']],
+        ['xAI', ['grok', 'xai']],
+        ['MiniMax', ['minimax']],
+        ['Xiaomi', ['mimo', 'xiaomi']],
+        ['Mistral', ['mistral', 'mixtral']],
+        ['Meta', ['llama', 'meta-llama']],
+        ['Cohere', ['cohere', 'command-r']]
+      ];
+      var UNKNOWN_TOKENS = { unknown:1, unk:1, '未知':1, '待填':1, tbd:1, none:1, 'null':1, 'n/a':1, na:1, '?':1, '空':1, '-':1, '--':1 };
+
+      function toast(msg) {
+        if (typeof window.space !== 'undefined' && window.space && window.space.ui && window.space.ui.toast) {
+          window.space.ui.toast(msg);
+        }
+      }
+      function copyText(txt, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { toast('已复制 ' + label); }).catch(function () { fallbackCopy(txt, label); });
+        } else { fallbackCopy(txt, label); }
+      }
+      function fallbackCopy(txt, label) {
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('已复制 ' + label); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // Tabs
+      var tabs = document.querySelectorAll('.tab');
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          tabs.forEach(function (x) { x.classList.remove('active'); });
+          t.classList.add('active');
+          document.querySelectorAll('.pane').forEach(function (p) { p.classList.remove('active'); });
+          document.getElementById('pane-' + t.getAttribute('data-tab')).classList.add('active');
+        });
+      });
+
+      // Quickstart commands
+      var CMDS = [
+        { label: '新项目初始化骨架', cmd: '/multi-agent-project 帮我为当前项目初始化跨 Agent 协同文档骨架，先通过逐题对齐拍板边界。' },
+        { label: '老项目无损诊断补齐', cmd: '/multi-agent-project 诊断当前项目的协同文档缺项并按最小增量补齐，绝不覆盖已有文件。' },
+        { label: '已有骨架一键升级', cmd: '/multi-agent-project 请先预览升级当前项目的协同骨架脚本与协作规矩（只预览不写盘）。' }
+      ];
+      var cmdList = document.getElementById('cmdList');
+      CMDS.forEach(function (item) {
+        var row = document.createElement('div'); row.className = 'cmd-item';
+        var left = document.createElement('div');
+        var t = document.createElement('div'); t.className = 'st-title'; t.textContent = item.label;
+        var c = document.createElement('div'); c.className = 'cmd-text'; c.textContent = item.cmd;
+        left.appendChild(t); left.appendChild(c);
+        var b = document.createElement('button'); b.className = 'btn'; b.textContent = '复制';
+        b.addEventListener('click', function () { copyText(item.cmd, item.label); });
+        row.appendChild(left); row.appendChild(b);
+        cmdList.appendChild(row);
+      });
+
+      // Sandbox checker
+      function detectFamilies(raw) {
+        var text = String(raw || '').trim();
+        var fams = [], seen = {}, hasUnknown = false;
+        if (!text) return { families: [], hasUnknown: false };
+        var fm = text.match(/家族\s*[:：]?\s*(?:【([^】]+)】|\[([^\]]+)\]|([^\s｜|；;，,）)]+))/);
+        var target = fm ? (fm[1] || fm[2] || fm[3] || '') : text;
+        target.split(/[+/／、,，|｜&\s]+/).filter(Boolean).forEach(function (tok) {
+          var low = tok.toLowerCase();
+          if (UNKNOWN_TOKENS[low]) { hasUnknown = true; return; }
+          FAMILY_RULES.forEach(function (rule) {
+            if (rule[1].some(function (k) { return low.indexOf(k) !== -1; }) && !seen[rule[0]]) {
+              seen[rule[0]] = 1; fams.push(rule[0]);
+            }
+          });
+        });
+        return { families: fams, hasUnknown: hasUnknown };
+      }
+
+      var SAMPLES = {
+        pass: '# T4 论文主表与核心对比图生成\n> 产物类型：头条数字　复核要求：跨家族\n\n## 进度回写\n- 状态：🟡待复核\n- 执行方：工具【Antigravity】/ 模型【Gemini-4-Neon】/ 家族【Google】\n- 复核方：工具【Mira】/ 模型【GLM-5.3】/ 家族【GLM】\n\n## 📋 执行方派发提示词\n...\n## 📋 独立复核方派发提示词\n...',
+        conflict: '# T4 论文主表与核心对比图生成\n> 产物类型：头条数字　复核要求：跨家族\n\n## 进度回写\n- 状态：🟡待复核\n- 执行方：工具【Antigravity /swarm】/ 模型【Gemini-4 + Claude-4】/ 家族【Google+Anthropic】\n- 复核方：工具【Claude Code】/ 模型【Claude-4-Opus】/ 家族【Anthropic】\n\n## 📋 执行方派发提示词\n...\n## 📋 独立复核方派发提示词\n...',
+        agents: '# AGENTS.md\n> ⚡ TL;DR\n> - 当前阶段：T1-T3 已收口\n\n## 3.5 决策登记表\n| ID | 状态 | 决策 |\n|---|---|---|\n| D-01 | ACTIVE | 固定 5-fold seed=42 |\n\n## 4. 下一步任务看板\n- [x] **T1 数据建账** —— ✅已收口\n- [ ] **T2 基线模型** —— 🟡待复核'
+      };
+
+      var sbInput = document.getElementById('sandboxInput');
+      var sbResult = document.getElementById('sandboxResult');
+
+      function runSandbox() {
+        var txt = sbInput.value || '';
+        sbResult.innerHTML = '';
+        if (!txt.trim()) {
+          sbResult.innerHTML = '<div class="st-desc">请先输入或载入示例文档。</div>';
+          return;
+        }
+        var checks = [];
+        if (/##\s*进度回写/.test(txt)) {
+          var stM = txt.match(/^-\s*状态\s*[:：][ \t]*(.*)$/m);
+          var exM = txt.match(/^-\s*执行方\s*[:：][ \t]*(.*)$/m);
+          var rvM = txt.match(/^-\s*复核方\s*[:：][ \t]*(.*)$/m);
+          var ef = detectFamilies(exM ? exM[1] : '');
+          var rf = detectFamilies(rvM ? rvM[1] : '');
+          var overlap = ef.families.filter(function (f) { return rf.families.indexOf(f) !== -1; });
+          checks.push({ s: stM && stM[1].indexOf('待复核') !== -1 ? 'pass' : 'warn', t: '状态检查', d: '识别状态：' + (stM ? stM[1].trim() : '未识别') });
+          checks.push({ s: overlap.length === 0 && !ef.hasUnknown && !rf.hasUnknown ? 'pass' : 'fail', t: 'A017 跨家族互斥门控',
+            d: overlap.length ? '❌ 家族重叠（' + overlap.join(' / ') + '），硬阻断！' : '执行 [' + (ef.families.join('+') || '空') + '] vs 复核 [' + (rf.families.join('+') || '空') + ']' });
+          checks.push({ s: /##\s*📋\s*独立复核/.test(txt) ? 'pass' : 'warn', t: 'A005 独立复核提示词', d: /##\s*📋\s*独立复核/.test(txt) ? '已包含冷读复核提示词' : '缺少独立复核提示词段落' });
+        } else {
+          checks.push({ s: /TL;DR/i.test(txt) ? 'pass' : 'fail', t: 'H004 TL;DR 速读', d: /TL;DR/i.test(txt) ? '已包含 TL;DR' : '未检测到 TL;DR' });
+          checks.push({ s: /##\s*3\.5\s*决策登记表/.test(txt) ? 'pass' : 'warn', t: 'A001 决策登记表', d: /##\s*3\.5\s*决策登记表/.test(txt) ? '已包含 §3.5 决策表' : '缺少 §3.5 决策登记表' });
+          var rows = txt.match(/^- \[[ xX]\]\s+.+$/gm) || [];
+          checks.push({ s: rows.length > 0 ? 'pass' : 'fail', t: 'H008 任务看板', d: '识别到 ' + rows.length + ' 条看板任务' });
+        }
+        checks.forEach(function (c) {
+          var r = document.createElement('div'); r.className = 'result-row';
+          var d = document.createElement('span'); d.className = 'dot ' + c.s;
+          var col = document.createElement('div');
+          var tt = document.createElement('div'); tt.className = 'st-title'; tt.textContent = c.t;
+          var dd = document.createElement('div'); dd.className = 'st-desc'; dd.textContent = c.d;
+          col.appendChild(tt); col.appendChild(dd); r.appendChild(d); r.appendChild(col);
+          sbResult.appendChild(r);
+        });
+      }
+
+      document.getElementById('loadPassSample').addEventListener('click', function () { sbInput.value = SAMPLES.pass; runSandbox(); });
+      document.getElementById('loadConflictSample').addEventListener('click', function () { sbInput.value = SAMPLES.conflict; runSandbox(); });
+      document.getElementById('loadAgentsSample').addEventListener('click', function () { sbInput.value = SAMPLES.agents; runSandbox(); });
+      document.getElementById('btnRunSandbox').addEventListener('click', runSandbox);
+
+      // Task Card Builder
+      function buildCard() {
+        var id = (document.getElementById('fId').value || 'T1').trim();
+        var dep = (document.getElementById('fDep').value || '无').trim();
+        var title = (document.getElementById('fTitle').value || '任务主题').trim();
+        var type = document.getElementById('fType').value;
+        var rev = document.getElementById('fReview').value;
+        var lock = (document.getElementById('fLock').value || '原始输入只读').trim();
+        var out = (document.getElementById('fOut').value || 'results/').trim();
+        var today = new Date();
+        var dt = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+
+        var md = '# ' + id + ' ' + title + '\n' +
+          '> 依赖：' + dep + '\n' +
+          '> 产物类型：' + type + '　复核要求：' + rev + '　成品给谁看：对外\n\n' +
+          '## 进度回写（执行方、复核方只改这一节；其余只读）\n\n' +
+          '- 状态：⬜可派\n' +
+          '- 执行方：工具【】/ 模型【】/ 家族【】/ 开工【】/ 交回【】；产物【】；一句话结果【】；偏离或疑点【】\n' +
+          '- 复核方：工具【】/ 模型【】/ 家族【】/ 日期【】；结论【】；报告【】\n' +
+          '- 主控收口：【】\n\n' +
+          '## 🔒 写死的定义与判据（结果出来前写死，不因结果改动）\n\n' +
+          '- ' + lock + '\n\n' +
+          '## 产物\n\n' +
+          '- ' + out + '\n\n' +
+          '## 变更记录\n\n' +
+          '- ' + dt + ' 建卡。\n\n' +
+          '---\n\n' +
+          '## 📋 执行方派发提示词（整段复制）\n\n' +
+          '````text\n' +
+          '请作为 ' + id + ' 的执行方：完成「' + title + '」。卡面标 🔒 的不得改动（' + lock + '）。\n' +
+          '先读：文档/协作规矩.md 的执行方须知；AGENTS.md（§3.5、§5、§7）；本任务卡全文。\n' +
+          '产物输出至：' + out + '。收工前用脚本重开最终交付物本身核对，并回写「进度回写」与 STATUS.md。\n' +
+          '````\n\n' +
+          '---\n\n' +
+          '## 📋 独立复核方派发提示词（复核要求：' + rev + '）\n\n' +
+          '````text\n' +
+          '请作为 ' + id + ' 的独立复核方（只读、零上下文冷读），复核「' + title + '」。\n' +
+          '先核查你的模型家族是否与执行方互斥；确认后先冷读最终交付物（' + out + '），再独立重算关键指标。\n' +
+          '输出两节式复核报告（## 会出错 / ## 建议，末行单独写 PASS 或 NEEDS_FIX），完成后回写卡面与 STATUS.md。\n' +
+          '````\n';
+
+        document.getElementById('genFileName').textContent = '文档/任务卡/' + id + '_' + title.replace(/[\\/:*?"<>|\s]+/g, '') + '.md';
+        document.getElementById('genPreview').textContent = md;
+        return md;
+      }
+
+      document.getElementById('btnGenCard').addEventListener('click', buildCard);
+      document.getElementById('btnCopyCard').addEventListener('click', function () {
+        copyText(buildCard(), '任务卡 Markdown');
+      });
+      buildCard();
+    })();
+  </script>
+</body>
+</html>

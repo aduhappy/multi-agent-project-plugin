@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>多 Agent 协同视图</title>
+  <style>
+    :root {
+      --bg: var(--background, #f8fafc);
+      --fg: var(--foreground, #0f172a);
+      --surface: var(--card, #ffffff);
+      --muted-bg: var(--muted, #f1f5f9);
+      --muted-fg: var(--muted-foreground, #64748b);
+      --line: var(--border, #e2e8f0);
+      --brand: var(--primary, #2563eb);
+      --brand-fg: var(--primary-foreground, #ffffff);
+      --sec: var(--secondary, #eef2ff);
+      --acc: var(--accent, #e0e7ff);
+      --danger: var(--destructive, #dc2626);
+      --ok: #16a34a;
+      --warn: #d97706;
+      --sans: var(--font-sans, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif);
+      --mono: var(--font-mono, "Cascadia Code", "JetBrains Mono", Consolas, monospace);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--fg);
+      font-family: var(--sans); font-size: 13.5px; line-height: 1.55;
+    }
+    .shell { display: flex; flex-direction: column; height: 100%; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--surface);
+      flex-wrap: wrap;
+    }
+    .title-group { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .doc-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      background: var(--sec); color: var(--brand); border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .doc-name { font-weight: 650; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 550;
+      border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+      cursor: pointer; transition: background .15s, border-color .15s, opacity .15s;
+    }
+    .btn:hover { background: var(--muted-bg); }
+    .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
+    .btn.primary:hover { opacity: 0.92; }
+    .btn.ok { background: rgba(22,163,74,.12); color: var(--ok); border-color: rgba(22,163,74,.32); }
+    .btn.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
+    .main { flex: 1; overflow: auto; padding: 16px 18px 28px; }
+    .container { max-width: 1040px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card-hd {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .card-title { font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
+    .sub { font-size: 12px; color: var(--muted-fg); }
+    .tldr-box {
+      border-left: 3.5px solid var(--brand); background: var(--sec);
+      border-radius: 0 9px 9px 0; padding: 11px 14px;
+    }
+    .tldr-box ul { margin: 4px 0 0; padding-left: 18px; }
+    .tldr-box li { margin: 3px 0; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi {
+      background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+    }
+    .kpi .label { font-size: 11.5px; color: var(--muted-fg); }
+    .kpi .val { font-size: 18px; font-weight: 700; margin-top: 2px; }
+    .progress-track { height: 7px; border-radius: 999px; background: var(--muted-bg); overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: var(--brand); border-radius: 999px; transition: width .25s ease; }
+    .chip-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 550;
+      border: 1px solid var(--line); background: var(--muted-bg); color: var(--fg);
+    }
+    .chip.ok { background: rgba(22,163,74,.12); color: var(--ok); border-color: rgba(22,163,74,.32); }
+    .chip.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
+    .chip.danger { background: rgba(220,38,38,.12); color: var(--danger); border-color: rgba(220,38,38,.32); }
+    .chip.brand { background: var(--sec); color: var(--brand); border-color: rgba(37,99,235,.28); }
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filter-btn {
+      padding: 3px 9px; border-radius: 999px; font-size: 11.5px;
+      border: 1px solid var(--line); background: transparent; color: var(--muted-fg); cursor: pointer;
+    }
+    .filter-btn.active { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 600; color: var(--muted-fg); font-size: 11.5px; background: var(--muted-bg); }
+    .kanban-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 9px; }
+    .kanban-item {
+      border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+      background: var(--bg); display: flex; flex-direction: column; gap: 5px;
+      transition: border-color .15s;
+    }
+    .kanban-item.clickable { cursor: pointer; }
+    .kanban-item.clickable:hover { border-color: var(--brand); }
+    .kanban-item.done { opacity: 0.78; }
+    .kanban-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 600; font-size: 12.5px; }
+    .link-btn {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 6px; font-size: 12px;
+      border: 1px solid var(--line); background: var(--muted-bg); color: var(--brand);
+      cursor: pointer; text-decoration: none;
+    }
+    .link-btn:hover { background: var(--acc); }
+    .gate-banner {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); flex-wrap: wrap;
+    }
+    .gate-banner.ok { background: rgba(22,163,74,.09); border-color: rgba(22,163,74,.35); }
+    .gate-banner.warn { background: rgba(217,119,6,.09); border-color: rgba(217,119,6,.35); }
+    .gate-banner.danger { background: rgba(220,38,38,.09); border-color: rgba(220,38,38,.35); }
+    .gate-banner.info { background: var(--sec); border-color: rgba(37,99,235,.28); }
+    .prompt-box {
+      background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px;
+      padding: 10px 12px; font-family: var(--mono); font-size: 12px;
+      white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto;
+    }
+    .lock-card {
+      border-left: 3.5px solid var(--warn); background: rgba(217,119,6,.05);
+    }
+    .timeline { display: flex; flex-direction: column; gap: 12px; }
+    .tl-card {
+      border: 1px solid var(--line); border-radius: 10px; padding: 13px 15px; background: var(--surface);
+      border-left: 3.5px solid var(--brand);
+    }
+    .tl-card.warn { border-left-color: var(--warn); }
+    .raw-pre {
+      margin: 0; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line);
+      background: var(--surface); font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+    .bullet-list { margin: 0; padding-left: 18px; }
+    .bullet-list li { margin: 4px 0; }
+    .empty { color: var(--muted-fg); font-size: 12.5px; padding: 10px 0; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="title-group">
+        <span class="doc-pill" id="docTypeBadge">加载中…</span>
+        <span class="doc-name" id="docName">多 Agent 协同视图</span>
+      </div>
+      <div class="actions" id="topActions">
+        <button class="btn" id="btnToggleRaw">查看原文</button>
+      </div>
+    </div>
+    <div class="main">
+      <div class="container" id="root">
+        <div class="card"><div class="empty">正在解析协同文档…</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var FAMILY_RULES = [
+        ['Cognition', ['cognition', 'swe-2', 'swe2', 'devin']],
+        ['DeepSeek', ['deepseek']],
+        ['Google', ['google', 'gemini', 'antigravity']],
+        ['OpenAI', ['openai', 'codex', 'gpt-', 'gpt4', 'gpt5', 'gpt6', 'o1-', 'o3-', 'o4-']],
+        ['Anthropic', ['anthropic', 'claude']],
+        ['GLM', ['glm', 'zhipu', '智谱', 'zcode']],
+        ['Moonshot', ['kimi', 'moonshot']],
+        ['Alibaba', ['qwen', '通义', 'alibaba']],
+        ['xAI', ['grok', 'xai']],
+        ['MiniMax', ['minimax']],
+        ['Xiaomi', ['mimo', 'xiaomi']],
+        ['Mistral', ['mistral', 'mixtral']],
+        ['Meta', ['llama', 'meta-llama']],
+        ['Cohere', ['cohere', 'command-r']]
+      ];
+      var UNKNOWN_TOKENS = { unknown:1, unk:1, '未知':1, tbd:1, none:1, 'null':1, 'n/a':1, na:1, '?':1 };
+      var PLACEHOLDER_TOKENS = { '待填':1, '空':1, '-':1, '--':1, '':1 };
+      var NON_REVIEW = ['⬜','⏳','🔵','✅','⛔','🗄️','🟠','可派','执行中','待收口','已收口','退回','作废','待裁定'];
+
+      var state = { name: '', text: '', rawMode: false, decFilter: 'ALL', docType: 'unknown' };
+      var rootEl = document.getElementById('root');
+      var badgeEl = document.getElementById('docTypeBadge');
+      var nameEl = document.getElementById('docName');
+      var topActionsEl = document.getElementById('topActions');
+      var btnToggleRaw = document.getElementById('btnToggleRaw');
+
+      function hasSpace() { return typeof window.space !== 'undefined' && window.space && window.space.artifact; }
+      function toast(msg) {
+        if (hasSpace() && window.space.ui && window.space.ui.toast) {
+          window.space.ui.toast(msg);
+        }
+      }
+      function openRel(rel) {
+        if (hasSpace() && window.space.ui && window.space.ui.openFile) {
+          window.space.ui.openFile(rel).catch(function () { toast('未找到文件：' + rel); });
+        } else {
+          toast('目标文件：' + rel);
+        }
+      }
+      function copyText(txt, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { toast('已复制 ' + label); }).catch(function () { fallbackCopy(txt, label); });
+        } else { fallbackCopy(txt, label); }
+      }
+      function fallbackCopy(txt, label) {
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); toast('已复制 ' + label); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      function stripFencesAndComments(text) {
+        var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+        var out = [], inFence = false, fenceChar = '', fenceLen = 0, inComment = false;
+        for (var i = 0; i < lines.length; i++) {
+          var line = lines[i];
+          if (!inComment) {
+            var m = line.match(/^\s*(`{3,}|~{3,})/);
+            if (m) {
+              if (!inFence) { inFence = true; fenceChar = m[1][0]; fenceLen = m[1].length; out.push(''); continue; }
+              else if (m[1][0] === fenceChar && m[1].length >= fenceLen && /^\s*(`+|~+)\s*$/.test(line)) { inFence = false; out.push(''); continue; }
+            }
+            if (inFence) { out.push(''); continue; }
+          }
+          var clean = '', pos = 0;
+          while (pos < line.length) {
+            if (inComment) {
+              var end = line.indexOf('-->', pos);
+              if (end === -1) pos = line.length; else { inComment = false; pos = end + 3; }
+            } else {
+              var start = line.indexOf('<!--', pos);
+              if (start === -1) { clean += line.slice(pos); pos = line.length; }
+              else { clean += line.slice(pos, start); inComment = true; pos = start + 4; }
+            }
+          }
+          out.push(clean);
+        }
+        return out.join('\n');
+      }
+
+      function detectFamilies(rawText) {
+        var text = String(rawText || '').trim();
+        var fams = [], seen = {}, hasUnknown = false;
+        if (!text) return { families: [], hasUnknown: false };
+        var fm = text.match(/家族\s*[:：]?\s*(?:【([^】]+)】|\[([^\]]+)\]|([^\s｜|；;，,）)]+))/);
+        var target = fm ? (fm[1] || fm[2] || fm[3] || '') : text;
+        var tokens = target.split(/[+/／、,，|｜&\s]+/).filter(Boolean);
+        for (var i = 0; i < tokens.length; i++) {
+          var low = tokens[i].toLowerCase();
+          if (PLACEHOLDER_TOKENS[low]) continue;
+          if (UNKNOWN_TOKENS[low]) { hasUnknown = true; continue; }
+          for (var j = 0; j < FAMILY_RULES.length; j++) {
+            var fn = FAMILY_RULES[j][0], keys = FAMILY_RULES[j][1];
+            for (var k = 0; k < keys.length; k++) {
+              if (low.indexOf(keys[k]) !== -1 && !seen[fn]) { seen[fn] = 1; fams.push(fn); }
+            }
+          }
+        }
+        if (fams.length === 0) {
+          var lowFull = text.toLowerCase();
+          for (var a = 0; a < FAMILY_RULES.length; a++) {
+            var fName = FAMILY_RULES[a][0], fKeys = FAMILY_RULES[a][1];
+            for (var b = 0; b < fKeys.length; b++) {
+              if (lowFull.indexOf(fKeys[b]) !== -1 && !seen[fName]) { seen[fName] = 1; fams.push(fName); }
+            }
+          }
+          if (/\bunknown\b/i.test(text) || /家族[：:\s【\[]*未知/i.test(text)) hasUnknown = true;
+        }
+        return { families: fams, hasUnknown: hasUnknown };
+      }
+
+      function classifyDoc(name, text) {
+        var base = String(name || '').split(/[\\/]/).pop() || '';
+        if (/^ROOT_AGENTS\.md$/i.test(base) || /Scope\s*[:：]\s*index/i.test(text)) return 'root_agents';
+        if (/^AGENTS\.md$/i.test(base)) return 'agents';
+        if (/^STATUS\.md$/i.test(base)) return 'status';
+        if (/^任务卡_README\.md$/i.test(base)) return 'card_index';
+        if (/^T\d+.*\.md$/i.test(base) || /^#{1,2}\s*T\d+/m.test(text) || /##\s*进度回写/.test(text)) return 'task_card';
+        if (/##\s*3\.5\s*决策登记表/.test(text)) return 'agents';
+        return 'unknown';
+      }
+
+      function el(tag, cls, text) {
+        var node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined && text !== null) node.textContent = text;
+        return node;
+      }
+
+      function extractSection(text, headingRegex) {
+        var lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+        var start = -1, level = 2;
+        for (var i = 0; i < lines.length; i++) {
+          var m = lines[i].match(/^(#{1,6})\s+(.*)$/);
+          if (m && headingRegex.test(m[2])) { start = i + 1; level = m[1].length; break; }
+        }
+        if (start === -1) return '';
+        var buf = [];
+        for (var j = start; j < lines.length; j++) {
+          var hm = lines[j].match(/^(#{1,6})\s+/);
+          if (hm && hm[1].length <= level) break;
+          buf.push(lines[j]);
+        }
+        return buf.join('\n').trim();
+      }
+
+      function parseMarkdownTable(sectionText) {
+        var lines = String(sectionText || '').split('\n').map(function (l) { return l.trim(); });
+        var rows = [];
+        var headers = null;
+        for (var i = 0; i < lines.length; i++) {
+          if (!/^\|.*\|$/.test(lines[i])) continue;
+          var cells = lines[i].slice(1, -1).split('|').map(function (c) { return c.trim(); });
+          if (cells.every(function (c) { return /^:?-{2,}:?$/.test(c); })) continue;
+          if (!headers) headers = cells; else rows.push(cells);
+        }
+        return { headers: headers || [], rows: rows };
+      }
+
+      function renderAgents(text) {
+        var clean = stripFencesAndComments(text);
+        var bytes = new TextEncoder().encode(text).length;
+        var todos = (clean.match(/【待填[^】]*】/g) || []).length;
+
+        // TL;DR
+        var topBlock = clean.split(/\n##\s+1\./)[0] || '';
+        var tldrLines = topBlock.split('\n').filter(function (l) { return /^>\s*-\s*/.test(l.trim()); }).map(function (l) {
+          return l.trim().replace(/^>\s*-\s*/, '').replace(/\*\*/g, '');
+        });
+
+        // Kanban
+        var sec4 = extractSection(clean, /^4\.\s*下一步任务看板|^4\./);
+        var boardLines = (sec4 || clean).match(/^- \[[ xX]\]\s+.+$/gm) || [];
+        var cards = boardLines.map(function (ln) {
+          var done = /^- \[[xX]\]/.test(ln);
+          var body = ln.replace(/^- \[[ xX]\]\s+/, '').replace(/\*\*/g, '');
+          var parts = body.split(/\s*——\s*/);
+          var idMatch = body.match(/\b(T\d+[a-z]?)\b/);
+          return { done: done, id: idMatch ? idMatch[1] : '', title: parts[0] || body, status: parts[1] || (done ? '✅已收口' : '进行中') };
+        });
+        var doneCount = cards.filter(function (c) { return c.done; }).length;
+        var pct = cards.length ? Math.round((doneCount / cards.length) * 100) : 0;
+
+        // Decisions
+        var sec35 = extractSection(clean, /^3\.5\s*决策登记表/);
+        var decTable = parseMarkdownTable(sec35);
+        var activeDecs = decTable.rows.filter(function (r) { return (r[1] || '').toUpperCase() === 'ACTIVE'; }).length;
+
+        // KPIs
+        var kpiCard = el('div', 'card');
+        var kpiGrid = el('div', 'kpi-grid');
+        var kpis = [
+          { label: '任务卡完成率', val: doneCount + ' / ' + cards.length + ' (' + pct + '%)' },
+          { label: '生效决策 (ACTIVE)', val: activeDecs + ' / ' + decTable.rows.length },
+          { label: '入口体积 (≤25KB)', val: (bytes / 1024).toFixed(1) + ' KB' },
+          { label: '未填占位符', val: todos === 0 ? '0 处' : todos + ' 处' }
+        ];
+        kpis.forEach(function (k) {
+          var box = el('div', 'kpi');
+          box.appendChild(el('div', 'label', k.label));
+          box.appendChild(el('div', 'val', k.val));
+          kpiGrid.appendChild(box);
+        });
+        kpiCard.appendChild(kpiGrid);
+        var track = el('div', 'progress-track');
+        var fill = el('div', 'progress-fill');
+        fill.style.width = pct + '%';
+        track.appendChild(fill);
+        kpiCard.appendChild(track);
+        rootEl.appendChild(kpiCard);
+
+        // TL;DR Box
+        if (tldrLines.length > 0) {
+          var tldrCard = el('div', 'tldr-box');
+          tldrCard.appendChild(el('div', 'card-title', '⚡ TL;DR 进门速读'));
+          var ul = el('ul');
+          tldrLines.forEach(function (line) { ul.appendChild(el('li', '', line)); });
+          tldrCard.appendChild(ul);
+          rootEl.appendChild(tldrCard);
+        }
+
+        // Section 4 Kanban
+        var kbCard = el('div', 'card');
+        var kbHd = el('div', 'card-hd');
+        kbHd.appendChild(el('div', 'card-title', '📋 §4 任务看板（' + doneCount + '/' + cards.length + '）'));
+        var kbTools = el('div', 'chip-row');
+        var openReadme = el('button', 'link-btn', '打开 任务卡_README.md');
+        openReadme.addEventListener('click', function () { openRel('文档/任务卡_README.md'); });
+        var openStatus = el('button', 'link-btn', '打开 STATUS.md');
+        openStatus.addEventListener('click', function () { openRel('STATUS.md'); });
+        var openRules = el('button', 'link-btn', '打开 协作规矩.md');
+        openRules.addEventListener('click', function () { openRel('文档/协作规矩.md'); });
+        kbTools.appendChild(openStatus); kbTools.appendChild(openReadme); kbTools.appendChild(openRules);
+        kbHd.appendChild(kbTools);
+        kbCard.appendChild(kbHd);
+
+        if (cards.length === 0) {
+          kbCard.appendChild(el('div', 'empty', '暂未解析到任务看板条目。'));
+        } else {
+          var grid = el('div', 'kanban-list');
+          cards.forEach(function (c) {
+            var item = el('div', 'kanban-item' + (c.done ? ' done' : ''));
+            var hd = el('div', 'kanban-head');
+            hd.appendChild(el('span', '', c.id || '任务'));
+            var chipCls = c.done ? 'chip ok' : (c.status.indexOf('待复核') !== -1 ? 'chip warn' : 'chip brand');
+            hd.appendChild(el('span', chipCls, c.status));
+            item.appendChild(hd);
+            item.appendChild(el('div', 'sub', c.title.replace(/^T\d+[a-z]?\s+/, '')));
+            grid.appendChild(item);
+          });
+          kbCard.appendChild(grid);
+        }
+        rootEl.appendChild(kbCard);
+
+        // Section 3.5 Decision Registry
+        var decCard = el('div', 'card');
+        var decHd = el('div', 'card-hd');
+        decHd.appendChild(el('div', 'card-title', '⚖️ §3.5 决策登记表（单一权威源）'));
+        var fBar = el('div', 'filter-bar');
+        ['ALL', 'ACTIVE', 'SUPERSEDED'].forEach(function (f) {
+          var fb = el('button', 'filter-btn' + (state.decFilter === f ? ' active' : ''), f === 'ALL' ? '全部 (' + decTable.rows.length + ')' : f);
+          fb.addEventListener('click', function () { state.decFilter = f; render(); });
+          fBar.appendChild(fb);
+        });
+        decHd.appendChild(fBar);
+        decCard.appendChild(decHd);
+
+        var filtered = decTable.rows.filter(function (r) {
+          if (state.decFilter === 'ALL') return true;
+          return (r[1] || '').toUpperCase() === state.decFilter;
+        });
+        if (filtered.length === 0) {
+          decCard.appendChild(el('div', 'empty', '当前筛选条件下无决策记录。'));
+        } else {
+          var tblWrap = el('div'); tblWrap.style.overflowX = 'auto';
+          var tbl = el('table');
+          var thead = el('thead'), trH = el('tr');
+          ['ID', '状态', '决策', '口径 / 理由', '日期'].forEach(function (h) { trH.appendChild(el('th', '', h)); });
+          thead.appendChild(trH); tbl.appendChild(thead);
+          var tbody = el('tbody');
+          filtered.forEach(function (r) {
+            var tr = el('tr');
+            tr.appendChild(el('td', '', r[0] || ''));
+            var tdS = el('td');
+            var st = (r[1] || '').toUpperCase();
+            tdS.appendChild(el('span', st === 'ACTIVE' ? 'chip ok' : 'chip warn', st || '—'));
+            tr.appendChild(tdS);
+            tr.appendChild(el('td', '', (r[2] || '').replace(/`/g, '')));
+            var detail = [r[3], r[4]].filter(Boolean).join(' — ').replace(/`/g, '');
+            tr.appendChild(el('td', '', detail.length > 140 ? detail.slice(0, 140) + '…' : detail));
+            tr.appendChild(el('td', '', r[5] || ''));
+            tbody.appendChild(tr);
+          });
+          tbl.appendChild(tbody); tblWrap.appendChild(tbl);
+          decCard.appendChild(tblWrap);
+        }
+        rootEl.appendChild(decCard);
+
+        // Section 5 Iron Rules & Section 3 Snapshot
+        var two = el('div', 'two-col');
+        var sec3 = extractSection(clean, /^3\.\s*现在在哪/);
+        var s3Card = el('div', 'card');
+        s3Card.appendChild(el('div', 'card-title', '🧭 §3 累计里程碑快照'));
+        var s3Bullets = sec3.split('\n').filter(function (l) { return /^-\s+/.test(l.trim()); }).slice(0, 6);
+        if (s3Bullets.length) {
+          var ul3 = el('ul', 'bullet-list');
+          s3Bullets.forEach(function (b) { ul3.appendChild(el('li', '', b.replace(/^-\s+/, '').replace(/\*\*/g, ''))); });
+          s3Card.appendChild(ul3);
+        } else {
+          s3Card.appendChild(el('div', 'empty', '暂无 §3 里程碑记录。'));
+        }
+        two.appendChild(s3Card);
+
+        var sec5 = extractSection(clean, /^5\.\s*铁律/);
+        var s5Card = el('div', 'card');
+        s5Card.appendChild(el('div', 'card-title', '🛡️ §5 铁律与不可混用维度'));
+        var s5Lines = sec5.split('\n').filter(function (l) { return /^(\s*\d+\.|\s*-)\s+/.test(l); }).slice(0, 8);
+        if (s5Lines.length) {
+          var ul5 = el('ul', 'bullet-list');
+          s5Lines.forEach(function (b) {
+            var cleanLine = b.replace(/^\s*(\d+\.|-)\s+/, '').replace(/\*\*/g, '');
+            ul5.appendChild(el('li', '', cleanLine.length > 130 ? cleanLine.slice(0, 130) + '…' : cleanLine));
+          });
+          s5Card.appendChild(ul5);
+        } else {
+          s5Card.appendChild(el('div', 'empty', '暂无 §5 铁律条目。'));
+        }
+        two.appendChild(s5Card);
+        rootEl.appendChild(two);
+      }
+
+      function renderTaskCard(text) {
+        var clean = stripFencesAndComments(text);
+        var titleMatch = clean.match(/^#\s+(.+)$/m);
+        var cardTitle = titleMatch ? titleMatch[1].trim() : state.name;
+        var prog = extractSection(clean, /^进度回写/);
+        var statusM = prog.match(/^-\s*状态\s*[:：][ \t]*(.*)$/m);
+        var execM = prog.match(/^-\s*执行方\s*[:：][ \t]*(.*)$/m);
+        var revM = prog.match(/^-\s*复核方\s*[:：][ \t]*(.*)$/m);
+        var closeM = prog.match(/^-\s*主控收口\s*[:：][ \t]*(.*)$/m);
+
+        var statusStr = statusM ? statusM[1].trim() : '未识别';
+        var execStr = execM ? execM[1].trim() : '';
+        var revStr = revM ? revM[1].trim() : '';
+        var closeStr = closeM ? closeM[1].trim() : '';
+
+        var execF = detectFamilies(execStr);
+        var revF = detectFamilies(revStr);
+        var overlap = execF.families.filter(function (f) { return revF.families.indexOf(f) !== -1; });
+        var isWaiting = statusStr.indexOf('🟡') !== -1 && statusStr.indexOf('待复核') !== -1 &&
+          !NON_REVIEW.some(function (mk) { return statusStr.indexOf(mk) !== -1; });
+
+        // Header meta
+        var metaQuotes = (clean.split(/\n##\s+/)[0] || '').split('\n').filter(function (l) { return /^>/.test(l.trim()); });
+
+        // Gate banner
+        var bannerCls = 'info', bannerTitle = '当前状态：' + statusStr, bannerDesc = '';
+        if (overlap.length > 0 || execF.hasUnknown || revF.hasUnknown) {
+          bannerCls = 'danger';
+          bannerTitle = '❌ 跨家族复核门控阻断';
+          bannerDesc = overlap.length > 0
+            ? '执行方与复核方家族重叠（' + overlap.join(' / ') + '），违反异家族独立复核红线。'
+            : '检测到 UNKNOWN / 未知模型家族，须如实登记具体模型与家族后方可放行。';
+        } else if (isWaiting && execF.families.length > 0) {
+          bannerCls = 'ok';
+          bannerTitle = '✅ 跨家族冷读复核门控就绪';
+          bannerDesc = '执行方家族 [' + execF.families.join(' + ') + ']，可点击右侧按钮一键开启零上下文新会话进行异家族独立复核。';
+        } else if (isWaiting) {
+          bannerCls = 'warn';
+          bannerTitle = '⚠️ 待复核但缺少执行方家族信息';
+          bannerDesc = '请在「- 执行方：」行补全模型与家族，避免同家族盲复核。';
+        } else if (statusStr.indexOf('✅') !== -1) {
+          bannerCls = 'ok';
+          bannerTitle = '✅ 任务卡已收口';
+          bannerDesc = closeStr || '已完成主控三查并同步入口。';
+        } else {
+          bannerDesc = '执行方家族：[' + (execF.families.join(' + ') || '待填') + ']　｜　复核方家族：[' + (revF.families.join(' + ') || '待填') + ']';
+        }
+
+        var banner = el('div', 'gate-banner ' + bannerCls);
+        var bLeft = el('div');
+        bLeft.appendChild(el('div', 'card-title', bannerTitle));
+        bLeft.appendChild(el('div', 'sub', bannerDesc));
+        banner.appendChild(bLeft);
+
+        var bRight = el('div', 'actions');
+        var btnExec = el('button', 'btn', '▶ 新会话执行');
+        btnExec.addEventListener('click', function () {
+          if (hasSpace() && window.space.artifact.handoff) {
+            window.space.artifact.handoff('handoff-execute', { card: cardTitle, status: statusStr });
+          } else { toast('请在 Mira 中触发「开新会话执行本卡」'); }
+        });
+        var btnRev = el('button', 'btn primary', '🔍 新会话冷读复核');
+        btnRev.addEventListener('click', function () {
+          if (hasSpace() && window.space.artifact.handoff) {
+            window.space.artifact.handoff('handoff-review', { card: cardTitle, execFamilies: execF.families });
+          } else { toast('请在 Mira 中触发「开新会话零上下文冷读复核」'); }
+        });
+        bRight.appendChild(btnExec); bRight.appendChild(btnRev);
+        banner.appendChild(bRight);
+        rootEl.appendChild(banner);
+
+        // Card Overview & Provenance
+        var ovCard = el('div', 'card');
+        var ovHd = el('div', 'card-hd');
+        ovHd.appendChild(el('div', 'card-title', cardTitle));
+        ovHd.appendChild(el('span', isWaiting ? 'chip warn' : (statusStr.indexOf('✅') !== -1 ? 'chip ok' : 'chip brand'), statusStr));
+        ovCard.appendChild(ovHd);
+        if (metaQuotes.length) {
+          var chips = el('div', 'chip-row');
+          metaQuotes.forEach(function (q) { chips.appendChild(el('span', 'chip', q.replace(/^>\s*/, ''))); });
+          ovCard.appendChild(chips);
+        }
+
+        var provGrid = el('div', 'two-col');
+        provGrid.style.marginTop = '12px';
+        var pExec = el('div', 'kpi');
+        pExec.appendChild(el('div', 'label', '执行方留痕 · 家族 [' + (execF.families.join(' + ') || '未填') + ']'));
+        var pExecVal = el('div', 'sub', execStr || '尚未回写'); pExecVal.style.color = 'var(--fg)'; pExecVal.style.marginTop = '4px';
+        pExec.appendChild(pExecVal);
+        provGrid.appendChild(pExec);
+
+        var pRev = el('div', 'kpi');
+        pRev.appendChild(el('div', 'label', '复核方留痕 · 家族 [' + (revF.families.join(' + ') || '未填') + ']'));
+        var pRevVal = el('div', 'sub', revStr || '尚未回写'); pRevVal.style.color = 'var(--fg)'; pRevVal.style.marginTop = '4px';
+        pRev.appendChild(pRevVal);
+        provGrid.appendChild(pRev);
+        ovCard.appendChild(provGrid);
+        rootEl.appendChild(ovCard);
+
+        // Locked sections (🔒)
+        var lockSections = [];
+        var rawLines = text.replace(/\r\n/g, '\n').split('\n');
+        for (var i = 0; i < rawLines.length; i++) {
+          var lm = rawLines[i].match(/^##\s+(.*🔒.*)$/);
+          if (lm) {
+            var body = [];
+            for (var j = i + 1; j < rawLines.length; j++) {
+              if (/^##\s+/.test(rawLines[j])) break;
+              body.push(rawLines[j]);
+            }
+            lockSections.push({ title: lm[1].trim(), body: body.join('\n').trim() });
+          }
+        }
+        if (lockSections.length) {
+          var lCard = el('div', 'card lock-card');
+          lCard.appendChild(el('div', 'card-title', '🔒 锁定约束与判据（执行方只读不可改）'));
+          lockSections.forEach(function (ls) {
+            var subT = el('div', 'sub', ls.title); subT.style.fontWeight = '650'; subT.style.marginTop = '8px'; subT.style.color = 'var(--fg)';
+            lCard.appendChild(subT);
+            var pre = el('div', 'prompt-box', ls.body || '（空）'); pre.style.marginTop = '4px'; pre.style.maxHeight = '160px';
+            lCard.appendChild(pre);
+          });
+          rootEl.appendChild(lCard);
+        }
+
+        // Dual Prompts (📋)
+        var prompts = [];
+        for (var p = 0; p < rawLines.length; p++) {
+          var pm = rawLines[p].match(/^##\s+(📋.*)$/);
+          if (pm) {
+            var pBody = [];
+            for (var q = p + 1; q < rawLines.length; q++) {
+              if (/^##\s+/.test(rawLines[q]) || /^---\s*$/.test(rawLines[q])) break;
+              pBody.push(rawLines[q]);
+            }
+            var joined = pBody.join('\n').trim();
+            var fenceM = joined.match(/`{3,}[a-zA-Z]*\n([\s\S]*?)\n`{3,}/);
+            prompts.push({ title: pm[1].trim(), text: fenceM ? fenceM[1].trim() : joined });
+          }
+        }
+        if (prompts.length) {
+          var pWrap = el('div', 'two-col');
+          prompts.forEach(function (pr) {
+            var pc = el('div', 'card');
+            var hd = el('div', 'card-hd');
+            hd.appendChild(el('div', 'card-title', pr.title.replace(/（.*?）/g, '')));
+            var cp = el('button', 'btn', '复制提示词');
+            cp.addEventListener('click', function () { copyText(pr.text, pr.title); });
+            hd.appendChild(cp);
+            pc.appendChild(hd);
+            pc.appendChild(el('div', 'prompt-box', pr.text));
+            pWrap.appendChild(pc);
+          });
+          rootEl.appendChild(pWrap);
+        }
+      }
+
+      function renderStatus(text) {
+        var clean = stripFencesAndComments(text);
+        var bytes = new TextEncoder().encode(text).length;
+        var chunks = clean.split(/\n(?=##{1,2}\s+)/);
+        var entries = [];
+        for (var i = 0; i < chunks.length; i++) {
+          var c = chunks[i].trim();
+          var hm = c.match(/^(#{2,3})\s+(.+)/);
+          if (!hm) continue;
+          if (!/(Handoff|交接|^20\d{2}|^T\d+)/i.test(hm[2])) continue;
+          var body = c.slice(hm[0].length).trim();
+          var hasWhat = /改了什么|本次做了什么/.test(body);
+          var hasVerify = /怎么验证/.test(body);
+          var hasNot = /没做什么/.test(body);
+          var hasUncertain = /不确定处/.test(body);
+          entries.push({
+            title: hm[2].trim(),
+            chars: c.length,
+            over: c.length > 800,
+            secs: [hasWhat, hasVerify, hasNot, hasUncertain],
+            body: body
+          });
+        }
+
+        var topCard = el('div', 'card');
+        var grid = el('div', 'kpi-grid');
+        [
+          { label: '交接段总数', val: String(entries.length) },
+          { label: '文档体积 (≤40KB)', val: (bytes / 1024).toFixed(1) + ' KB' },
+          { label: '超 800 字预警段', val: entries.filter(function (e) { return e.over; }).length + ' 段' }
+        ].forEach(function (k) {
+          var box = el('div', 'kpi'); box.appendChild(el('div', 'label', k.label)); box.appendChild(el('div', 'val', k.val)); grid.appendChild(box);
+        });
+        topCard.appendChild(grid);
+        rootEl.appendChild(topCard);
+
+        var tl = el('div', 'timeline');
+        if (entries.length === 0) {
+          tl.appendChild(el('div', 'card', '暂未解析到标准 Handoff 交接段（支持 ## / ### 日期或 T卡号+日期 标题）。'));
+        } else {
+          entries.forEach(function (en) {
+            var card = el('div', 'tl-card' + (en.over ? ' warn' : ''));
+            var hd = el('div', 'card-hd');
+            hd.appendChild(el('div', 'card-title', en.title));
+            var chips = el('div', 'chip-row');
+            chips.appendChild(el('span', en.over ? 'chip warn' : 'chip ok', en.chars + ' 字' + (en.over ? ' (超800)' : '')));
+            var secNames = ['改了什么', '怎么验证', '没做什么', '不确定处'];
+            en.secs.forEach(function (ok, idx) {
+              chips.appendChild(el('span', ok ? 'chip ok' : 'chip warn', (ok ? '✓ ' : '✗ ') + secNames[idx]));
+            });
+            hd.appendChild(chips);
+            card.appendChild(hd);
+            var pre = el('div', 'prompt-box', en.body); pre.style.fontFamily = 'var(--sans)'; pre.style.maxHeight = '220px';
+            card.appendChild(pre);
+            tl.appendChild(card);
+          });
+        }
+        rootEl.appendChild(tl);
+      }
+
+      function renderCardIndex(text) {
+        var clean = stripFencesAndComments(text);
+        var tbl = parseMarkdownTable(clean);
+        var card = el('div', 'card');
+        card.appendChild(el('div', 'card-title', '🗂️ 任务卡总索引（共 ' + tbl.rows.length + ' 张卡）'));
+        if (tbl.rows.length === 0) {
+          card.appendChild(el('div', 'empty', '未解析到 Markdown 任务卡表格。'));
+        } else {
+          var wrap = el('div'); wrap.style.overflowX = 'auto'; wrap.style.marginTop = '10px';
+          var table = el('table');
+          var thead = el('thead'), trH = el('tr');
+          tbl.headers.forEach(function (h) { trH.appendChild(el('th', '', h)); });
+          thead.appendChild(trH); table.appendChild(thead);
+          var tbody = el('tbody');
+          tbl.rows.forEach(function (r) {
+            var tr = el('tr');
+            r.forEach(function (cell) {
+              var td = el('td');
+              var lm = cell.match(/\[([^\]]+)\]\(([^)]+)\)/);
+              if (lm) {
+                var btn = el('button', 'link-btn', lm[1]);
+                btn.addEventListener('click', function () { openRel(lm[2]); });
+                td.appendChild(btn);
+              } else {
+                td.textContent = cell.replace(/`/g, '');
+              }
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+          });
+          table.appendChild(tbody); wrap.appendChild(table); card.appendChild(wrap);
+        }
+        rootEl.appendChild(card);
+      }
+
+      function render() {
+        rootEl.innerHTML = '';
+        state.docType = classifyDoc(state.name, state.text);
+        var typeLabels = {
+          agents: 'AGENTS 入口看板',
+          root_agents: '多线根索引',
+          task_card: '任务卡工作台',
+          status: 'STATUS 交接时间线',
+          card_index: '任务卡总索引',
+          unknown: '协同文档'
+        };
+        badgeEl.textContent = typeLabels[state.docType] || '协同文档';
+        nameEl.textContent = state.name || '未命名文档';
+        btnToggleRaw.textContent = state.rawMode ? '返回可视化视图' : '查看原文';
+
+        if (state.rawMode) {
+          rootEl.appendChild(el('pre', 'raw-pre', state.text));
+          return;
+        }
+        if (state.docType === 'agents' || state.docType === 'root_agents') renderAgents(state.text);
+        else if (state.docType === 'task_card') renderTaskCard(state.text);
+        else if (state.docType === 'status') renderStatus(state.text);
+        else if (state.docType === 'card_index') renderCardIndex(state.text);
+        else rootEl.appendChild(el('pre', 'raw-pre', state.text));
+      }
+
+      btnToggleRaw.addEventListener('click', function () {
+        state.rawMode = !state.rawMode;
+        render();
+      });
+
+      function loadFromSpace() {
+        Promise.all([
+          window.space.artifact.text(),
+          window.space.artifact.info ? window.space.artifact.info() : Promise.resolve({})
+        ]).then(function (arr) {
+          var file = arr[0] || {}, info = arr[1] || {};
+          state.text = file.text || '';
+          state.name = (info && (info.name || info.path)) || '协同文档';
+          render();
+        }).catch(function () {
+          rootEl.innerHTML = '<div class="card"><div class="empty">读取当前文件失败，请检查 artifact:read 权限。</div></div>';
+        });
+      }
+
+      var DEMO_SAMPLES = {
+        agents: {
+          name: 'AGENTS.md',
+          text: '# AGENTS.md — 线级项目入口\n\n> ⚡ **TL;DR（进门速读）**\n> - **当前阶段**：T1–T3 已收口，T4 跨家族复核待触发\n> - **下一步**：对 T4 执行零上下文冷读复核并合并入主线\n> - **阻塞**：无\n\n## 3. 现在在哪\n- ✅ 2026-12-10：完成数据底座盘点与口径锁死（D-01、D-02）\n- ✅ 2026-12-14：核心模型基线与消融实验通过跨家族复核 PASS（T2、T3）\n- ⏳ 2026-12-18：T4 论文主表与图表生成完毕，已置 🟡待复核\n\n## 3.5 决策登记表\n| ID | 状态 | 决策 | 取值/口径 | 理由 | 日期 |\n|---|---|---|---|---|---|\n| D-01 | ACTIVE | 主评估指标与随机种子 | Macro-F1 + 5-fold CV (seed=42) | 保证跨实验与跨模型可复现 | 2026-12-10 |\n| D-02 | SUPERSEDED | 早期 80/20 单次切分 | 单次切分评估 | 样本方差偏大，已被 D-01 取代 | 2026-12-08 |\n| D-03 | ACTIVE | 论文头条数字强制跨家族独立复核 | 执行方与复核方家族集合必须互不相交 | 杜绝同源幻觉与盲区 | 2026-12-12 |\n\n## 4. 下一步任务看板\n- [x] **T1 数据底座盘点与哈希指纹建账** —— ✅已收口\n- [x] **T2 基线模型训练与 5 折交叉验证** —— ✅已收口\n- [x] **T3 消融实验与显著性检验** —— ✅已收口\n- [ ] **T4 论文主表与核心对比图生成** —— 🟡待复核\n- [ ] **T5 终稿全文校验与投稿打包** —— ⬜可派\n\n## 5. 铁律 / 约定\n1. **原始数据集严格只读**：任何脚本不得覆写 data/raw/，派生特征统一输出至 scratch/。\n2. **口径参数单一来源**：采样窗口与分层阈值唯一定义于 config.json，禁止在脚本硬编码。\n3. **信任但验证**：头条数字未获跨家族复核 PASS 前标“待验，下游不得启用”。'
+        },
+        taskcard: {
+          name: 'T4_论文主表与核心对比图生成.md',
+          text: '# T4 论文主表与核心对比图生成\n> 依赖：T2、T3\n> 产物类型：头条数字　复核要求：跨家族　成品给谁看：对外\n\n## 进度回写（执行方、复核方只改这一节；其余只读）\n\n- 状态：🟡待复核\n- 执行方：工具【Antigravity】/ 模型【Gemini-4-Neon】/ 家族【Google】/ 开工【2026-12-18】/ 交回【2026-12-18】；产物【results/table1.csv, figs/fig2_main.pdf】；一句话结果【完成主表与 300 DPI 主图，5 折均值差 +2.41%】；偏离或疑点【无】\n- 复核方：工具【】/ 模型【】/ 家族【】/ 日期【】；结论【】；报告【】\n- 主控收口：【待复核 PASS 后收口】\n\n## 🔒 写死的定义与判据\n- 指标口径：Macro-F1 精确到小数点后 2 位，95% 置信区间由 1,000 次 Bootstrap（seed=42）算出。\n- 禁止修改 data/raw/ 与 T2/T3 已冻结模型权重。\n\n## 📋 执行方派发提示词（整段复制）\n```text\n请作为 T4 的执行方：基于 T2/T3 冻结权重生成论文主表 Table 1 与核心对比图 Fig 2。\n先读 AGENTS.md（§3.5、§5）与本卡 🔒 节，不得改写口径。\n收工前用脚本重开最终 CSV 与 PDF 核对行列数与主数字。\n```\n\n## 📋 独立复核方派发提示词（须跨模型家族）\n```text\n请作为 T4 的独立复核方（只读、零上下文冷读），先核查你的模型家族与 Google 互斥。\n独立重算 Table 1 全部均值与 Bootstrap 区间，核验 Fig 2 标注与 CSV 零误差一致。\n报告写至 文档/T4_独立复核_报告.md（## 会出错 / ## 建议，末行单独 PASS 或 NEEDS_FIX）。\n```'
+        }
+      };
+
+      if (hasSpace()) {
+        if (window.space.artifact.onChange) window.space.artifact.onChange(loadFromSpace);
+        if (window.space.ui && window.space.ui.onCommand) {
+          window.space.ui.onCommand(function (cmd) {
+            if (cmd === 'toggle-raw') { state.rawMode = !state.rawMode; render(); }
+          });
+        }
+        loadFromSpace();
+      } else {
+        var qp = new URLSearchParams(window.location.search);
+        var demoKey = qp.get('demo') || 'agents';
+        var sample = DEMO_SAMPLES[demoKey] || DEMO_SAMPLES.agents;
+        state.name = sample.name;
+        state.text = sample.text;
+        render();
+      }
+    })();
+  </script>
+</body>
+</html>
