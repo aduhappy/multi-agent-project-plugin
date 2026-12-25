@@ -27,6 +27,7 @@
       margin: 0; padding: 0; height: 100%;
       background: var(--bg); color: var(--fg);
       font-family: var(--sans); font-size: 13.5px; line-height: 1.55;
+      overflow-x: hidden;
     }
     .shell { display: flex; flex-direction: column; height: 100%; }
     .topbar {
@@ -67,8 +68,45 @@
     .health-drawer.open { display: block; }
     .health-grid {
       max-width: 1060px; margin: 0 auto;
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 8px;
     }
+    .health-fix-bar {
+      max-width: 1060px; margin: 10px auto 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 8px 11px; border-radius: 8px;
+      background: rgba(217,119,6,.08); border: 1px solid rgba(217,119,6,.28);
+      font-size: 12px; color: var(--fg);
+    }
+    .health-fix-bar.has-fail {
+      background: rgba(220,38,38,.08); border-color: rgba(220,38,38,.32);
+    }
+    .health-fix-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 6px; font-size: 11.5px; font-weight: 650;
+      border: 1px solid rgba(37,99,235,.32); background: var(--surface); color: var(--brand);
+      cursor: pointer; white-space: nowrap; transition: background .15s;
+    }
+    .health-fix-btn:hover { background: var(--sec); }
+    .copy-mini-btn {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--line); background: var(--surface); color: var(--muted-fg);
+      cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
+    }
+    .copy-mini-btn:hover { background: var(--sec); color: var(--brand); border-color: rgba(37,99,235,.28); }
+    .kanban-foot {
+      display: flex; align-items: center; justify-content: flex-end; gap: 6px;
+      margin-top: 3px; padding-top: 5px; border-top: 1px dashed var(--line);
+    }
+    .toast-banner {
+      position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%) translateY(12px);
+      background: #0f172a; color: #f8fafc; padding: 7px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(15,23,42,.24);
+      opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+      max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      z-index: 99;
+    }
+    .toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     .health-item {
       display: flex; align-items: flex-start; gap: 8px;
       padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
@@ -90,7 +128,7 @@
     }
     .card-title { font-size: 13.5px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
     .sub { font-size: 12px; color: var(--muted-fg); }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); gap: 10px; }
     .kpi {
       background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
     }
@@ -136,7 +174,7 @@
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { font-weight: 650; color: var(--muted-fg); font-size: 11.5px; background: var(--muted-bg); white-space: nowrap; }
-    .kanban-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 9px; }
+    .kanban-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(265px, 100%), 1fr)); gap: 9px; }
     .kanban-item {
       border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
       background: var(--bg); display: flex; flex-direction: column; gap: 5px;
@@ -150,7 +188,7 @@
       cursor: pointer; text-decoration: none;
     }
     .link-btn:hover { background: var(--acc); }
-    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; }
     .bullet-list { margin: 6px 0 0; padding-left: 18px; }
     .bullet-list li { margin: 4px 0; }
     .raw-pre {
@@ -159,12 +197,18 @@
       white-space: pre-wrap; word-break: break-word;
     }
     .empty { color: var(--muted-fg); font-size: 12.5px; padding: 8px 0; }
-    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 9px; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 9px; }
     .meta-item {
       background: var(--muted-bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px;
     }
     .meta-item .k { font-size: 11px; color: var(--muted-fg); font-weight: 600; }
-    .meta-item .v { font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+    .meta-item .v { font-size: 12.5px; font-weight: 600; margin-top: 2px; word-break: break-word; }
+    @media (max-width: 480px) {
+      .topbar { padding: 9px 12px; }
+      .main { padding: 12px 12px 24px; }
+      .health-drawer { padding: 10px 12px; }
+      .card { padding: 12px; }
+    }
   </style>
 </head>
 <body>
@@ -181,6 +225,7 @@
     </div>
     <div class="health-drawer" id="healthDrawer">
       <div class="health-grid" id="healthGrid"></div>
+      <div id="healthFixHost"></div>
     </div>
     <div class="main">
       <div class="container" id="root">
@@ -188,6 +233,7 @@
       </div>
     </div>
   </div>
+  <div class="toast-banner" id="toastBanner" role="status" aria-live="polite"></div>
 
   <script>
     (function () {
@@ -209,13 +255,103 @@
       var btnHealth = document.getElementById('btnHealthBadge');
       var drawerEl = document.getElementById('healthDrawer');
       var healthGridEl = document.getElementById('healthGrid');
+      var healthFixHostEl = document.getElementById('healthFixHost');
       var btnToggleRaw = document.getElementById('btnToggleRaw');
+      var toastEl = document.getElementById('toastBanner');
+      var toastTimer = null;
 
       function hasSpace() { return typeof window.space !== 'undefined' && window.space && window.space.artifact; }
       function toast(msg) {
         if (hasSpace() && window.space.ui && window.space.ui.toast) {
           window.space.ui.toast(msg);
+          return;
         }
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('show');
+        }, 2200);
+      }
+      function fallbackCopy(txt, label) {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          toast('已复制：' + label);
+        } catch (e) {
+          toast('复制失败，请手动复制');
+        }
+        document.body.removeChild(ta);
+      }
+      function copyText(txt, label) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () {
+            toast('已复制：' + label);
+          }).catch(function () {
+            fallbackCopy(txt, label);
+          });
+        } else {
+          fallbackCopy(txt, label);
+        }
+      }
+      function buildHealthFixPrompt(docLabel, issues) {
+        var lines = [
+          '请帮我诊断并修复文档「' + (docLabel || '当前文档') + '」中的以下体检异常项（先给出最小修改方案待我确认后再动手）：'
+        ];
+        issues.forEach(function (c) {
+          var tag = c.status === 'fail' ? 'FAIL' : 'WARN';
+          lines.push('- [' + tag + '] ' + c.code + ' ' + c.title + '：' + c.detail);
+        });
+        lines.push('修复完成后请运行 scripts/check_handoff.py 验证全部通过。');
+        return lines.join('\n');
+      }
+      function buildCardPrompt(card) {
+        var bucket = card && card.bucket;
+        if (bucket !== 'ready' && bucket !== 'waiting_review' && bucket !== 'returned') return null;
+        var cardId = String((card && card.id) || '').trim();
+        var cardTitle = String((card && card.title) || '').trim();
+        var cardRef = cardId ? (cardTitle ? (cardId + '（' + cardTitle + '）') : cardId) : (cardTitle || '该任务卡');
+        if (bucket === 'ready') {
+          return {
+            actionLabel: cardId ? (cardId + ' 预演派发口令') : '预演派发口令',
+            titleAttr: '复制预演派发口令（零写盘）',
+            prompt: '请作为主控核对任务卡 ' + cardRef + ' 的输入与前置依赖，运行预演 --dry-run 生成执行方派发摘要与确认 nonce，等待我显式确认后再开窗派发（严禁静默开窗）。'
+          };
+        }
+        if (bucket === 'waiting_review') {
+          return {
+            actionLabel: cardId ? (cardId + ' 触发复核口令') : '触发复核口令',
+            titleAttr: '复制触发跨家族复核口令（零写盘）',
+            prompt: '请核对任务卡 ' + cardRef + ' 是否已通过执行方交接自检，按跨家族互斥规则触发独立冷读复核（若未配置 trigger_review.py，请直接导出该卡「独立复核提示词」供我复制到异家族窗口）。'
+          };
+        }
+        return {
+          actionLabel: cardId ? (cardId + ' 返修口令') : '返修口令',
+          titleAttr: '复制退回返修口令（零写盘）',
+          prompt: '任务卡 ' + cardRef + ' 当前处于 ⛔退回 状态，请先读取最新独立复核报告的「## 会出错」阻断项，整理最小返修清单并按卡面 🔒 判据修复，自检全绿后再置回 🟡待复核。'
+        };
+      }
+      function makeCardCopyBtn(card) {
+        var info = buildCardPrompt(card);
+        if (!info) return null;
+        var btn = el('button', 'copy-mini-btn', '复制口令');
+        btn.type = 'button';
+        btn.title = info.titleAttr;
+        btn.setAttribute('data-action', 'copy-card-prompt');
+        btn.setAttribute('data-card-id', String((card && card.id) || ''));
+        btn.setAttribute('data-card-bucket', String((card && card.bucket) || ''));
+        btn.addEventListener('click', function () {
+          copyText(info.prompt, info.actionLabel);
+        });
+        return btn;
       }
       function openRel(rel) {
         var clean = String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '');
@@ -499,6 +635,23 @@
           item.appendChild(col);
           healthGridEl.appendChild(item);
         });
+
+        healthFixHostEl.innerHTML = '';
+        var issues = checks.filter(function (c) { return c.status === 'fail' || c.status === 'warn'; });
+        if (issues.length > 0 && !state.rawMode) {
+          var docLabel = state.path || state.name || '当前文档';
+          var fixBar = el('div', 'health-fix-bar' + (fail > 0 ? ' has-fail' : ''));
+          var codes = issues.map(function (c) { return c.code; }).join(' / ');
+          fixBar.appendChild(el('span', '', '发现 ' + issues.length + ' 项体检异常（' + codes + '），可复制只读修复指令发给主控处理：'));
+          var fixBtn = el('button', 'health-fix-btn', '复制修复指令');
+          fixBtn.type = 'button';
+          fixBtn.setAttribute('data-action', 'copy-health-fix');
+          fixBtn.addEventListener('click', function () {
+            copyText(buildHealthFixPrompt(docLabel, issues), docLabel + ' 修复指令');
+          });
+          fixBar.appendChild(fixBtn);
+          healthFixHostEl.appendChild(fixBar);
+        }
       }
 
       function renderAgents(text, clean, bytes) {
@@ -737,6 +890,12 @@
             hd.appendChild(el('span', chipClassForBucket(c.bucket), c.status));
             item.appendChild(hd);
             item.appendChild(el('div', 'sub', c.title));
+            var copyBtn = makeCardCopyBtn(c);
+            if (copyBtn) {
+              var foot = el('div', 'kanban-foot');
+              foot.appendChild(copyBtn);
+              item.appendChild(foot);
+            }
             grid.appendChild(item);
           });
           kbCard.appendChild(grid);
@@ -1112,14 +1271,18 @@
             tr.appendChild(tdSt);
             tr.appendChild(el('td', '', c.dep || '无'));
             var tdFile = el('td');
+            var actRow = el('div', 'chip-row');
             if (c.filePath) {
               var fBtn = el('button', 'link-btn', c.fileLabel || c.filePath);
               fBtn.type = 'button';
               fBtn.addEventListener('click', function () { openRel(resolveRelativeToCurrent(c.filePath)); });
-              tdFile.appendChild(fBtn);
+              actRow.appendChild(fBtn);
             } else {
-              tdFile.textContent = '—';
+              actRow.appendChild(el('span', 'sub', '—'));
             }
+            var rowCopyBtn = makeCardCopyBtn(c);
+            if (rowCopyBtn) actRow.appendChild(rowCopyBtn);
+            tdFile.appendChild(actRow);
             tr.appendChild(tdFile);
             tbody.appendChild(tr);
           });

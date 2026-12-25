@@ -26,12 +26,18 @@
       margin: 0; padding: 0; height: 100%;
       background: var(--bg); color: var(--fg);
       font-family: var(--sans); font-size: 13px; line-height: 1.5;
+      overflow-x: hidden;
     }
-    .app { display: flex; flex-direction: column; height: 100%; }
+    code {
+      font-family: var(--mono); font-size: 11px;
+      background: var(--muted-bg); padding: 1px 4px; border-radius: 4px;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+    .app { display: flex; flex-direction: column; height: 100%; width: 100%; }
     .header {
       padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface);
     }
-    .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .brand-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
     .ver {
       font-size: 11px; color: var(--brand); background: var(--sec);
@@ -39,34 +45,56 @@
     }
     .brand-sub { font-size: 11.5px; color: var(--muted-fg); margin-top: 4px; }
     .content {
-      flex: 1; overflow: auto; padding: 12px 14px 20px;
+      flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 14px 24px;
       display: flex; flex-direction: column; gap: 11px;
     }
     .card {
       background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+      max-width: 100%;
     }
     .card.philosophy {
       border-color: rgba(22,163,74,.28);
       background: linear-gradient(180deg, rgba(22,163,74,.07), var(--surface) 58%);
+    }
+    .card.step0-card {
+      border-color: rgba(217,119,6,.34);
+      background: linear-gradient(180deg, rgba(217,119,6,.07), var(--surface) 64%);
+    }
+    .card.daily-card {
+      border-color: rgba(37,99,235,.22);
     }
     .phil-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
     .card.highlight {
       border-color: rgba(37,99,235,.32);
       background: linear-gradient(180deg, rgba(238,242,255,.55), var(--surface) 44%);
     }
-    .sec-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .sec-desc { font-size: 11.5px; color: var(--muted-fg); margin-top: 3px; }
+    .sec-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .sec-desc { font-size: 11.5px; color: var(--muted-fg); margin-top: 3px; word-break: break-word; }
+    details.details-card { padding: 0; }
+    details.details-card > summary {
+      list-style: none; cursor: pointer; padding: 11px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 12.5px; font-weight: 700; user-select: none;
+    }
+    details.details-card > summary::-webkit-details-marker { display: none; }
+    .summary-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; word-break: break-word; }
+    .summary-right { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .chev { font-size: 10px; color: var(--muted-fg); transition: transform .15s; display: inline-block; }
+    details.details-card[open] .chev { transform: rotate(180deg); }
+    .details-body {
+      padding: 0 12px 12px; border-top: 1px solid var(--line);
+    }
     .prompt-list { display: flex; flex-direction: column; gap: 8px; margin-top: 9px; }
     .prompt-item {
       border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: var(--bg);
-      display: flex; flex-direction: column; gap: 6px;
+      display: flex; flex-direction: column; gap: 6px; max-width: 100%;
     }
-    .prompt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .prompt-label { font-weight: 650; font-size: 12px; }
+    .prompt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .prompt-label { font-weight: 650; font-size: 12px; word-break: break-word; }
     .prompt-code {
       font-family: var(--mono); font-size: 11px; line-height: 1.5; color: var(--fg);
       background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
-      padding: 7px 8px; white-space: pre-wrap; word-break: break-word;
+      padding: 7px 8px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
     }
     .btn {
       padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
@@ -76,6 +104,8 @@
     .btn:hover { background: var(--muted-bg); }
     .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
     .btn.primary:hover { opacity: .92; }
+    .btn.warn-btn { background: var(--warn); color: #ffffff; border-color: transparent; }
+    .btn.warn-btn:hover { opacity: .92; }
     .role-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
     .role-row {
       display: grid; grid-template-columns: 74px 1fr; gap: 8px; align-items: start;
@@ -85,13 +115,14 @@
       font-size: 11.5px; font-weight: 700; color: var(--brand); background: var(--sec);
       border-radius: 6px; padding: 2px 6px; text-align: center;
     }
-    .role-desc { font-size: 11.5px; color: var(--fg); }
+    .role-desc { font-size: 11.5px; color: var(--fg); word-break: break-word; }
     .flow-wrap { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
     .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
     .chip {
       display: inline-flex; align-items: center; gap: 3px;
       padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
       border: 1px solid var(--line); background: var(--muted-bg); color: var(--fg);
+      white-space: nowrap;
     }
     .chip.brand { background: var(--sec); color: var(--brand); border-color: rgba(37,99,235,.26); }
     .chip.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
@@ -101,6 +132,21 @@
     .note-bar {
       margin-top: 8px; font-size: 11px; color: var(--muted-fg);
       background: var(--muted-bg); border-radius: 6px; padding: 6px 8px;
+      word-break: break-word;
+    }
+    .toast-banner {
+      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%) translateY(12px);
+      background: #0f172a; color: #f8fafc; padding: 7px 13px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 600; box-shadow: 0 8px 24px rgba(15,23,42,.24);
+      opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
+      max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      z-index: 99;
+    }
+    .toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    @media (max-width: 420px) {
+      .header { padding: 10px 12px; }
+      .content { padding: 10px 12px 22px; }
+      .role-row { grid-template-columns: 62px 1fr; gap: 6px; }
     }
   </style>
 </head>
@@ -109,7 +155,7 @@
     <div class="header">
       <div class="brand-row">
         <div class="brand-title">🧩 多 Agent 协同助手</div>
-        <span class="ver">v0.1.0 · 只读总览</span>
+        <span class="ver">v0.1.1 · 只读总览</span>
       </div>
       <div class="brand-sub">项目资产全放本地 · 不依赖单一智能体 · 随时自由切换 · 仅 artifact:read</div>
     </div>
@@ -130,12 +176,29 @@
         </div>
       </div>
 
-      <!-- 1. Universal Skeleton Quickstart Prompts -->
+      <!-- Step 0. Skill Readiness Self-Check & Repair (Collapsible) -->
+      <details class="card details-card step0-card" id="step0Details">
+        <summary>
+          <span class="summary-left">⚡ 第 0 步：技能就绪自检（Windows 敲 <code>/mu</code> 弹不出怎么办？）</span>
+          <span class="summary-right"><span class="chip warn">自检补装</span><span class="chev">▼</span></span>
+        </summary>
+        <div class="details-body">
+          <div class="sec-desc" style="margin-top:8px;color:var(--fg);">
+            <strong>10 秒验证</strong>：在聊天输入框敲 <code>/mu</code>，若弹出 <code>/multi-agent-project</code> 说明随包技能已就绪，直接跳到下方起步；若弹不出或提示找不到技能，复制下方补装指令发给主控一键自愈：
+          </div>
+          <div class="prompt-list" id="step0Prompt"></div>
+          <div class="note-bar">
+            <strong>Windows 一行排查</strong>：若插件安装时软链接失败，请在「Windows 设置 → 系统 → 开发者选项」开启「开发人员模式」，或在 Mira 插件设置中勾选对应 Agent 托管后重试。
+          </div>
+        </div>
+      </details>
+
+      <!-- 1. Universal Skeleton Quickstart Prompts (4 Self-Healing Groups) -->
       <div class="card">
         <div class="sec-title">
-          <span>🚀 通用骨架快速初始化（3 组启动词）</span>
+          <span>🚀 通用骨架快速初始化（4 组自愈启动词）</span>
         </div>
-        <div class="sec-desc">复制后直接发给主控会话，自动调用随包安装的 <code>/multi-agent-project</code> 技能：</div>
+        <div class="sec-desc">复制后直接发给主控会话；每条均自带 <code>~/.mirasim/plugins/cache/</code> 本地实体与 <code>aduhappy/multi-agent-project-skill</code> 自愈兜底：</div>
         <div class="prompt-list" id="skeletonPrompts"></div>
       </div>
 
@@ -149,7 +212,19 @@
         <div class="note-bar">提示：执行与复核由主控统一按确认 <code>nonce</code> 派发并自动触发跨家族冷读复核，插件本身仅申请 <code>artifact:read</code> 只读权限。</div>
       </div>
 
-      <!-- 3. Role Matrix & Status Flow Quick Reference -->
+      <!-- 3. Daily High-Frequency Prompts (Default Collapsed) -->
+      <details class="card details-card daily-card" id="dailyDetails">
+        <summary>
+          <span class="summary-left">💬 日常高频协同口令（骨架建好后怎么用）</span>
+          <span class="summary-right"><span class="chip brand">4 句常用</span><span class="chev">▼</span></span>
+        </summary>
+        <div class="details-body">
+          <div class="sec-desc" style="margin-top:8px;">骨架初始化完成后，日常推进、复核与换窗接班直接复制对应口令发给主控即可：</div>
+          <div class="prompt-list" id="dailyPrompts"></div>
+        </div>
+      </details>
+
+      <!-- 4. Role Matrix & Status Flow Quick Reference -->
       <div class="card">
         <div class="sec-title">
           <span>🧭 角色分工与状态流转速查</span>
@@ -196,34 +271,61 @@
       </div>
     </div>
   </div>
+  <div class="toast-banner" id="toastBanner" role="status" aria-live="polite"></div>
 
   <script>
     (function () {
+      var toastEl = document.getElementById('toastBanner');
+      var toastTimer = null;
+
       function toast(msg) {
         if (typeof window.space !== 'undefined' && window.space && window.space.ui && window.space.ui.toast) {
           window.space.ui.toast(msg);
+          return;
         }
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('show');
+        }, 2200);
       }
+
       function fallbackCopy(txt, label) {
         var ta = document.createElement('textarea');
-        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); toast('已复制：' + label); } catch (e) {}
+        ta.value = txt;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        ta.style.pointerEvents = 'none';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          toast('已复制：' + label);
+        } catch (e) {
+          toast('复制失败，请手动选中复制');
+        }
         document.body.removeChild(ta);
       }
+
       function copyText(txt, label) {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(txt).then(function () {
             toast('已复制：' + label);
-          }).catch(function () { fallbackCopy(txt, label); });
+          }).catch(function () {
+            fallbackCopy(txt, label);
+          });
         } else {
           fallbackCopy(txt, label);
         }
       }
 
-      function renderPromptCard(container, item, primaryBtn) {
+      function renderPromptCard(container, item, btnVariant) {
         var box = document.createElement('div');
         box.className = 'prompt-item';
+        if (item.id) box.setAttribute('data-prompt-id', item.id);
 
         var top = document.createElement('div');
         top.className = 'prompt-top';
@@ -232,8 +334,9 @@
         lbl.textContent = item.label;
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = primaryBtn ? 'btn primary' : 'btn';
-        btn.textContent = primaryBtn ? '一键复制引导词' : '复制';
+        btn.className = btnVariant === 'primary' ? 'btn primary' : (btnVariant === 'warn' ? 'btn warn-btn' : 'btn');
+        btn.textContent = item.btnText || (btnVariant === 'primary' ? '一键复制引导词' : '复制');
+        if (item.id) btn.setAttribute('data-copy-id', item.id);
         btn.addEventListener('click', function () {
           copyText(item.cmd, item.label);
         });
@@ -249,33 +352,90 @@
         container.appendChild(box);
       }
 
+      var SELF_HEAL_FALLBACK = '（如 /multi-agent-project 未触发，请先读取 ~/.mirasim/plugins/cache/mira/aduhappy.multi-agent-project-plugin/ 对应版本下的 skills/multi-agent-project/SKILL.md；若仍未找到，请从 GitHub 仓库 aduhappy/multi-agent-project-skill 获取技能规范后再执行）';
+
+      var STEP0_PROMPT = {
+        id: 'step0-repair',
+        label: '补装 / 自愈 /multi-agent-project 技能',
+        btnText: '一键复制补装指令',
+        cmd: '请帮我自检并补装 multi-agent-project 技能：1）优先检查本机插件缓存 ~/.mirasim/plugins/cache/mira/aduhappy.multi-agent-project-plugin/ 对应版本下的 skills/multi-agent-project/ 实体目录，将其完整复制到当前 Agent 的技能目录（如 ~/.agents/skills/multi-agent-project 或 ~/.claude/skills/multi-agent-project）；2）若本机缓存未找到，请从 GitHub 仓库 aduhappy/multi-agent-project-skill 拉取安装；3）完成后核对 SKILL.md 与 scripts/ 就绪并回报，绝不改动我的业务文件。'
+      };
+
       var SKELETON_PROMPTS = [
         {
-          label: '① 新项目 · Grill 逐题对齐建骨架',
-          cmd: '/multi-agent-project 帮我为当前工作区初始化跨 Agent 协同文档骨架：先按 Grill 逐题对齐协议一次一题拍板目标、边界与复核口径，再生成 AGENTS.md、STATUS.md、文档/协作规矩.md、任务卡模板与零依赖检查脚本。'
+          id: 'skel-new-blank',
+          label: '① 空白目录 · Grill 逐题对齐建骨架',
+          cmd: '/multi-agent-project 帮我为当前空白工作区初始化跨 Agent 协同文档骨架：先按 Grill 逐题对齐协议一次一题拍板目标、边界与复核口径，再生成 AGENTS.md、STATUS.md、文档/协作规矩.md、任务卡模板与零依赖检查脚本。' + SELF_HEAL_FALLBACK
         },
         {
-          label: '② 老项目 · 无损诊断与最小补齐',
-          cmd: '/multi-agent-project 诊断当前老项目的协同文档缺项，先给出最小增量补齐清单待我确认后再动手，绝不覆盖已有有效内容。'
+          id: 'skel-new-from-old',
+          label: '② 空白目录 · 引用老项目路径起新项目',
+          cmd: '/multi-agent-project 我想在当前空白目录新建一个独立项目，并只读参考一个老项目的结构与口径（老项目路径：【填老项目绝对路径，仅只读参考绝不修改】）：请先只读调研该老项目关键文档，再按 Grill 逐题对齐协议一次一题确认新项目目标与复用边界，在当前目录生成全新 AGENTS.md、STATUS.md、文档/协作规矩.md 与任务卡骨架。' + SELF_HEAL_FALLBACK
         },
         {
-          label: '③ 旧骨架 · 只读预览升级',
-          cmd: '/multi-agent-project 请先运行 upgrade.py 预览当前项目协同骨架、脚本与协作规矩的升级差异（只预览不写盘），确认后再执行无损升级。'
+          id: 'skel-old-fill',
+          label: '③ 老项目 · 无损诊断与最小补齐',
+          cmd: '/multi-agent-project 诊断当前老项目的协同文档缺项，先给出最小增量补齐清单待我确认后再动手，绝不覆盖已有有效内容。' + SELF_HEAL_FALLBACK
+        },
+        {
+          id: 'skel-upgrade-preview',
+          label: '④ 旧骨架 · upgrade.py 预览升级',
+          cmd: '/multi-agent-project 请先运行 upgrade.py 预览当前项目协同骨架、脚本与协作规矩的升级差异（只预览不写盘），确认后再执行无损升级。' + SELF_HEAL_FALLBACK
         }
       ];
 
       var MIRA_SETUP_PROMPT = {
+        id: 'mira-setup',
         label: '一键让主控配置 Mira 派发与跨家族复核脚本',
-        cmd: '请按 /multi-agent-project 技能内置的 references/mirasim.md 与 assets/mirasim/，帮我在本机 Mira 环境无损配置主控原子派发（dispatch_executor.py）与三轨跨家族独立复核（trigger_review.py）：1）复制脚本到 ~/.mirasim/tools/；2）只读探测本机现有助手与可用模型（绝不覆盖或重复创建现有助手）；3）引导我按异家族原则配好 ~/.mirasim/review-assistants.json；4）跑一次预演 --dry-run（仅校验并写入本地确认状态，绝不实际开窗派发）验证通过后回报结果。'
+        btnText: '一键复制引导词',
+        cmd: '请按 /multi-agent-project 技能内置的 references/mirasim.md 与 assets/mirasim/（如 /multi-agent-project 未触发，请先读取 ~/.mirasim/plugins/cache/mira/aduhappy.multi-agent-project-plugin/ 对应版本下的 skills/multi-agent-project/，仍未找到则从 GitHub 仓库 aduhappy/multi-agent-project-skill 获取），帮我在本机 Mira 环境无损配置主控原子派发（dispatch_executor.py）与三轨跨家族独立复核（trigger_review.py）：1）复制脚本到 ~/.mirasim/tools/；2）只读探测本机现有助手与可用模型（绝不覆盖或重复创建现有助手）；3）引导我按异家族原则配好 ~/.mirasim/review-assistants.json；4）跑一次预演 --dry-run（仅校验并写入本地确认状态，绝不实际开窗派发）验证通过后回报结果。'
       };
+
+      var DAILY_PROMPTS = [
+        {
+          id: 'daily-next-card',
+          label: '① 拆下一张卡并预演派发',
+          cmd: '请读取 AGENTS.md、STATUS.md 与文档/任务卡_README.md，帮我拆解下一张可派任务卡（锁死 🔒 判据、输入与闸门），完成后跑一次预演 --dry-run 输出派发摘要与确认 nonce 待我拍板，绝不静默开窗。'
+        },
+        {
+          id: 'daily-trigger-review',
+          label: '② 触发跨家族复核（或导出外部复核词）',
+          cmd: '请核对当前处于 🟡待复核 的任务卡是否已通过执行方交接自检：若本机已配置 trigger_review.py 则按跨家族互斥规则触发独立冷读复核；若未配置脚本则直接导出该卡「独立复核提示词」，方便我复制到异家族模型窗口冷读复核。'
+        },
+        {
+          id: 'daily-flush-before-new-win',
+          label: '③ 全量落盘，准备开新窗',
+          cmd: '本轮即将收尾，请把最新结论、产物路径与未完成事项全量落盘到对应任务卡进度表与 STATUS.md 四节交接段，运行 sync_board.py 与 check_handoff.py 自检全绿后告诉我，确认无遗漏再安全开新窗。'
+        },
+        {
+          id: 'daily-new-win-resume',
+          label: '④ 新窗读档接班',
+          cmd: '请先读取项目根 AGENTS.md、STATUS.md 最近交接段与文档/协作规矩.md，核对当前阶段、§3.5 决策登记表与阻塞项，向我汇报 3 行现状摘要与下一步建议后再动手。'
+        }
+      ];
+
+      renderPromptCard(document.getElementById('step0Prompt'), STEP0_PROMPT, 'warn');
 
       var skWrap = document.getElementById('skeletonPrompts');
       SKELETON_PROMPTS.forEach(function (item) {
-        renderPromptCard(skWrap, item, false);
+        renderPromptCard(skWrap, item, 'default');
       });
 
-      var miraWrap = document.getElementById('miraSetupPrompt');
-      renderPromptCard(miraWrap, MIRA_SETUP_PROMPT, true);
+      renderPromptCard(document.getElementById('miraSetupPrompt'), MIRA_SETUP_PROMPT, 'primary');
+
+      var dailyWrap = document.getElementById('dailyPrompts');
+      DAILY_PROMPTS.forEach(function (item) {
+        renderPromptCard(dailyWrap, item, 'default');
+      });
+
+      var qp = new URLSearchParams(window.location.search);
+      var openParam = qp.get('open') || '';
+      if (openParam === 'step0' || openParam === 'all') {
+        document.getElementById('step0Details').setAttribute('open', '');
+      }
+      if (openParam === 'daily' || openParam === 'all') {
+        document.getElementById('dailyDetails').setAttribute('open', '');
+      }
     })();
   </script>
 </body>
