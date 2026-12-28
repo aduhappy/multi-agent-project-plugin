@@ -1,7 +1,7 @@
 {
   "name": "multi-agent-project",
-  "version": "0.1.2",
-  "description": "Local-first, agent-agnostic multi-agent project workbench for Mira (v0.1.2, bundled skill v0.6.0): keep all project memory, decisions, task cards, and handoffs in plain local Markdown with zero vendor lock-in. Includes read-only AGENTS.md / ROOT_AGENTS.md / 任务卡_README.md dashboards (supporting v0.6.0 folded archive rows and split decision registries), a streamlined 2-card right-bar assistant with a pure-button 3-source reviewer model selector, and the bundled /multi-agent-project v0.6.0 skill (artifact:read only).",
+  "version": "0.1.3",
+  "description": "Multi-agent Markdown project viewer and /multi-agent-project (v0.6.0) skill bundle for Mira (v0.1.3). The UI pages only request artifact:read to render AGENTS.md, ROOT_AGENTS.md, and 任务卡_README.md and draft prompts for your orchestrator. Note: the bundled skill also includes optional local Python scripts under assets/mirasim/ that, when explicitly run on your computer, call local mirasim ui-cli to open/manage/delete or archive child sessions and read/write state under ~/.mirasim/ (path overridable via CLI flags).",
   "author": {
     "name": "aduhappy",
     "url": "https://github.com/aduhappy"
@@ -24,24 +24,24 @@
       "category": "productivity",
       "displayName": "Multi-Agent Workbench",
       "displayNameZh": "多 Agent 协同工作台",
-      "descriptionZh": "本地优先、零智能体锁定的多 Agent 协同只读总览与起步助手（v0.1.2 · 随包 v0.6.0 技能）：全部北极星、决策台账、任务卡与交接以纯 Markdown 落盘本地，随时自由切换任意智能体。可视化只读浏览 AGENTS.md、ROOT_AGENTS.md 与 任务卡_README.md（全面兼容 v0.6.0 折叠归档汇总与分卷决策登记表）；右栏精简为 2 张核心交互卡与 2 个折叠抽屉，内置纯按钮三来源复核模型选配器（Mira 官方额度 / 自己账号额度 / Magpie 模型），窄屏零裁切，仅申请 artifact:read 只读权限。",
+      "descriptionZh": "面向 Mira 的多 Agent 项目总览页面与 /multi-agent-project（v0.6.0）技能包（v0.1.3）。插件 UI 页面本身只申请 artifact:read，用来查看 AGENTS.md、ROOT_AGENTS.md、任务卡_README.md（支持折叠归档与分卷决策表）并在右栏拼装常用指令、选配复核模型。注意：随包还带有可选的本机 Python 脚本（assets/mirasim/），在你或主控主动运行时，会调用本机 mirasim ui-cli 拉起新窗口、发起复核、归档或删除子会话，并默认读写 ~/.mirasim/ 下的配置、账本与锁文件（均可通过参数改路径）。",
       "icon": "pro.mira/icon.png",
       "cover": "pro.mira/cover.png",
       "screenshots": [
         {
           "src": "pro.mira/screenshots/shot-1-agents.png",
-          "caption": "AGENTS.md read-only overview (v0.1.2) with collapsible health checks, task progress bar, §4 Kanban supporting v0.6.0 folded archive summaries, and filterable/split §3.5 Decision Registry",
-          "captionZh": "AGENTS.md 只读总览（v0.1.2）：顶条折叠健康体检、任务进度条、兼容 v0.6.0 折叠归档汇总的 §4 看板卡片，以及支持筛选与分卷索引的 §3.5 决策登记表"
+          "caption": "AGENTS.md viewer (v0.1.3): collapsible health checks, task progress, §4 Kanban with v0.6.0 folded archive support, and filterable or split §3.5 Decision Registry",
+          "captionZh": "AGENTS.md 总览页（v0.1.3）：折叠体检条、任务进度、支持 v0.6.0 折叠归档的 §4 看板，以及可筛选和分卷查看的 §3.5 决策表"
         },
         {
           "src": "pro.mira/screenshots/shot-2-cards.png",
-          "caption": "Task Card Index (任务卡_README.md) with status KPIs, progress bar, v0.6.0 folded archive summary row support, interactive status filters, copyable prompts, and direct links to native Task Cards",
-          "captionZh": "任务卡_README.md 索引总览：顶部状态统计与进度条、兼容 v0.6.0 归档汇总折叠行、状态筛选（全部 / 未收口 / 待复核 / 已收口）、待办卡一键复制口令与直达原生任务卡"
+          "caption": "Task Card Index (任务卡_README.md): status counts, progress bar, folded archive row support, status filters, copyable prompts, and links to native Task Cards",
+          "captionZh": "任务卡_README.md 索引页：状态统计与进度条、兼容 v0.6.0 折叠归档行、按状态筛选、复制指令与跳转原任务卡"
         },
         {
           "src": "pro.mira/screenshots/shot-3-app.png",
-          "caption": "Streamlined Right-bar Quickstart Assistant (v0.1.2, bundled v0.6.0): 2 compact interactive cards (Project Quickstart & 3-source Reviewer Model Selector for Mira platform / own account / Magpie) + 2 collapsed drawers (3 Daily Prompts & /mu Self-Check), zero narrow-pane clipping",
-          "captionZh": "精简版右栏协同助手（v0.1.2 · 随包 v0.6.0）：2 张核心交互卡（项目起步 + 纯按钮三来源复核模型选配器）+ 2 个折叠抽屉（日常 3 句与 /mu 自检速查），窄屏零裁切"
+          "caption": "Right-bar assistant (v0.1.3, bundled v0.6.0): 2 main cards (Project Quickstart & Reviewer Model Selector for Mira platform / own account / Magpie) plus 2 collapsed drawers (3 Daily Prompts & /mu check)",
+          "captionZh": "右栏助手（v0.1.3 · 随包 v0.6.0）：2 张常用卡片（项目起步 + 三来源复核模型选配）和 2 个折叠抽屉（日常 3 句、/mu 排查）"
         }
       ],
       "permissions": [
