@@ -226,7 +226,7 @@ function isSubstantiveBlocker(val) {
   return true;
 }
 
-function computeCardStats(items) {
+function computeCardStats(items, foldedCount = 0) {
   const byStatus = {
     done: 0,
     waiting_review: 0,
@@ -247,16 +247,22 @@ function computeCardStats(items) {
       byStatus.other += 1;
     }
   }
-  const total = items.length;
-  const done = byStatus.done;
+  const visibleTotal = items.length;
+  const visibleDone = byStatus.done;
   const archived = byStatus.archived;
-  const open = total - done - archived;
-  const completionPct = total > 0 ? Math.round((done / total) * 100) : 0;
+  const folded = Math.max(0, Number(foldedCount) || 0);
+  const total = visibleTotal + folded;
+  const done = visibleDone;
+  const open = visibleTotal - visibleDone - archived;
+  const completionPct = folded > 0 ? null : (total > 0 ? Math.round((done / total) * 100) : 0);
   return {
     total,
     done,
     open,
     archived,
+    folded,
+    visibleTotal,
+    visibleDone,
     waitingReview: byStatus.waiting_review,
     waitingClose: byStatus.waiting_close,
     inProgress: byStatus.in_progress,
@@ -283,6 +289,186 @@ function extractLinkOrPath(cell) {
   return { label: raw, path: raw };
 }
 
+function isValidMdPath(candidate) {
+  const p = String(candidate || '').trim();
+  if (!p) return false;
+  if (/[\s\r\n。；，（）！？、：:"'<>|?*]/.test(p)) return false;
+  if (!/\.md$/i.test(p)) return false;
+  if (/^https?:\/\//i.test(p)) return false;
+  return true;
+}
+
+function extractValidMdPath(raw) {
+  const paths = extractAllValidMdPaths(raw);
+  return paths.length > 0 ? paths[0].path : '';
+}
+
+function extractAllValidMdPaths(raw) {
+  const s = String(raw || '');
+  if (!s) return [];
+  const out = [];
+  const re = /\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`/g;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    const cand = (m[2] !== undefined ? m[2] : m[3] || '').trim();
+    if (isValidMdPath(cand)) {
+      out.push({ path: cand, index: m.index, end: m.index + m[0].length });
+    }
+  }
+  return out;
+}
+
+function isPlaceholderMdPath(p) {
+  return /YYYY|XXXX|<[^>]+>|【/i.test(String(p || ''));
+}
+
+function extractClauseForIndex(line, idx) {
+  const s = String(line || '');
+  let start = 0;
+  for (let i = idx - 1; i >= 0; i--) {
+    const ch = s[i];
+    if (ch === '。' || ch === '；' || ch === ';') {
+      start = i + 1;
+      break;
+    }
+  }
+  let end = s.length;
+  for (let i = idx; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '。' || ch === '；' || ch === ';') {
+      end = i;
+      break;
+    }
+  }
+  return s.slice(start, end);
+}
+
+const SPLIT_NEG_OR_COND_RE =
+  /(?:暂不|暂未|不要|并未|尚未|不按卷|未按卷|未迁出|无需|超\s*A003[^。；\n]*时|体积线时|过大时|过长时|超过[^。；\n]*时|超限时|满\s*\d+\s*条(?:后|时)|若需|如需|如果|当[^。；\n]*时|未来[^。；\n]*再|之后再)/;
+
+const FORMAL_SPLIT_VERB_RE =
+  /(?:决策(?:登记表)?|本表|本节|原表)?\s*已按卷(?:迁出|拆分|分卷|归档)|(?:决策(?:登记表)?|本表|本节|原表)\s*已分卷(?:迁出|拆分|归档)/;
+
+const ARCHIVE_NEG_OR_COND_RE =
+  /(?:暂不|暂未|不要|并未|尚未|未迁|未移|未归档|不迁|不归档|无需|超\s*A003[^。；\n]*时|体积线时|过大时|过长时|超过[^。；\n]*时|超限时|满\s*\d+\s*条|若|如果|当[^。；\n]*时|可(?:以)?(?:按规矩)?(?:原样)?(?:迁|移|归档)|须(?:将|原样)?(?:迁|移|归档)|应(?:原样)?(?:迁|移|归档))/;
+
+const OCCURRED_ARCHIVE_VERB_RE =
+  /(?:已(?:原样|完整|全部|全量|整表|整体|按期|统一)?(?:归档|迁出|迁至|迁到|迁移|移至|移到|转存|外迁)|已完成(?:全文|已取代)?(?:迁移|迁出|归档))/;
+
+function extractBoundActiveIndexPath(line) {
+  const s = String(line || '');
+  const directRe = /(?:完整)?活跃索引(?:文件|路径)?\s*(?:见|位于|在|[:：])\s*(?:\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`)/;
+  const dm = s.match(directRe);
+  if (dm) {
+    const cand = (dm[2] !== undefined ? dm[2] : dm[3] || '').trim();
+    if (isValidMdPath(cand) && !isPlaceholderMdPath(cand)) return cand;
+  }
+  const paths = extractAllValidMdPaths(s);
+  for (let i = 0; i < paths.length; i++) {
+    const p = paths[i].path;
+    if (isPlaceholderMdPath(p)) continue;
+    const base = p.split('/').pop() || p;
+    if (/活跃索引/.test(base)) return p;
+  }
+  return '';
+}
+
+function parseFormalSplitLine(rawLine) {
+  const t = String(rawLine || '').trim();
+  if (!t || /^\|.*\|$/.test(t)) return null;
+  if (SPLIT_NEG_OR_COND_RE.test(t)) return null;
+  const vm = t.match(FORMAL_SPLIT_VERB_RE);
+  if (!vm) return null;
+
+  const splitClause = extractClauseForIndex(t, vm.index);
+  const activeIndexPath = extractBoundActiveIndexPath(t);
+  const mTot = splitClause.match(/共\s*(\d+)\s*条/);
+  const mAct = splitClause.match(/ACTIVE\s*(\d+)\s*条/i);
+  const mSup = splitClause.match(/SUPERSEDED\s*(\d+)\s*条/i);
+  const mVol = splitClause.match(/分\s*(\d+)\s*卷/);
+
+  return {
+    total: mTot ? parseInt(mTot[1], 10) : null,
+    active: mAct ? parseInt(mAct[1], 10) : null,
+    superseded: mSup ? parseInt(mSup[1], 10) : null,
+    volumeCount: mVol ? parseInt(mVol[1], 10) : null,
+    activeIndexPath,
+  };
+}
+
+function parseStandaloneActiveIndexLine(rawLine) {
+  const t = String(rawLine || '').trim();
+  if (!t || /^\|.*\|$/.test(t)) return '';
+  if (SPLIT_NEG_OR_COND_RE.test(t)) return '';
+  if (/维护规范|维护说明|操作规范|使用说明|协作规矩/.test(t)) return '';
+  const directRe = /(?:完整)?活跃索引(?:文件|路径)?\s*(?:见|位于|在|[:：])\s*(?:\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`)/;
+  const dm = t.match(directRe);
+  if (!dm) return '';
+  const cand = (dm[2] !== undefined ? dm[2] : dm[3] || '').trim();
+  if (!isValidMdPath(cand) || isPlaceholderMdPath(cand)) return '';
+  const base = cand.split('/').pop() || cand;
+  if (/协作规矩\.md$/i.test(base)) return '';
+  return cand;
+}
+
+function parseOccurredArchiveOrFullLine(rawLine) {
+  const t = String(rawLine || '').trim();
+  if (!t || /^\|.*\|$/.test(t)) return null;
+  const paths = extractAllValidMdPaths(t);
+  if (paths.length === 0) return null;
+
+  const clauses = t.split(/[。；;]/);
+  const lineHasDecisionOccurred = clauses.some(
+    c =>
+      !ARCHIVE_NEG_OR_COND_RE.test(c) &&
+      OCCURRED_ARCHIVE_VERB_RE.test(c) &&
+      /(?:决策|本表|全文|已取代|SUPERSEDED)/i.test(c)
+  );
+  if (!lineHasDecisionOccurred) return null;
+
+  let supersededPath = '';
+  let fullPath = '';
+  for (let i = 0; i < paths.length; i++) {
+    const item = paths[i];
+    const p = item.path;
+    if (isPlaceholderMdPath(p)) continue;
+    const clause = extractClauseForIndex(t, item.index);
+    if (ARCHIVE_NEG_OR_COND_RE.test(clause)) continue;
+
+    const base = p.split('/').pop() || p;
+    if (/活跃索引|协作规矩/i.test(base)) continue;
+
+    const clauseHasOccurred = OCCURRED_ARCHIVE_VERB_RE.test(clause);
+    const isSupersededFile = /决策登记表_已取代归档_/.test(base);
+    const isSupersededProse =
+      clauseHasOccurred &&
+      /(?:已取代|SUPERSEDED)/i.test(clause) &&
+      /决策/.test(clause) &&
+      !/全文/.test(base);
+    if ((isSupersededFile || isSupersededProse) && !supersededPath) {
+      supersededPath = p;
+      continue;
+    }
+
+    const isFullFile = /决策登记表_全文/.test(base);
+    const isFullProse =
+      clauseHasOccurred &&
+      /(?:完整决策(?:登记表)?|决策(?:登记表)?全文|决策表全文)/.test(clause) &&
+      !/已取代归档/.test(base);
+    if ((isFullFile || isFullProse) && !fullPath) {
+      fullPath = p;
+    }
+  }
+
+  if (!supersededPath && !fullPath) return null;
+  return { supersededPath, fullPath };
+}
+
+function extractFoldedCount(text) {
+  const m = String(text || '').match(/(?:共\s*)?(\d+)\s*张/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
 function extractDecisionIds(raw) {
   const matches = String(raw || '').match(/\bD-\d+\b/gi) || [];
   const out = [];
@@ -298,29 +484,54 @@ function isEmptyCell(raw) {
   return EMPTY_CELL_VALUES.has(cleaned);
 }
 
-function parseBoardItems(cleanText) {
+function parseBoardSection(cleanText) {
   const sec4 = extractSection(cleanText, /^4\.\s*下一步任务看板|^4\./);
   const scope = sec4 || '';
   const lines = scope.match(/^- \[[ xX]\]\s+.+$/gm) || [];
-  return lines.map(ln => {
+  const items = [];
+  let foldedSummary = null;
+
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
     const checked = /^- \[[xX]\]/.test(ln);
     const body = ln.replace(/^- \[[ xX]\]\s+/, '').trim();
     const heading = body.match(/^\*\*.*?\*\*\s*(?=——)/);
     const sep = heading ? heading[0].length : body.lastIndexOf('——');
     const titlePart = (sep < 0 ? body : body.slice(0, sep)).replace(/\*\*/g, '').trim();
-    const status = sep < 0 ? '' : body.slice(sep + 2).replace(/\*\*/g, '').trim();
-    const statusText = status || (checked ? '✅已收口' : '⬜可派');
+    const afterSep = sep < 0 ? '' : body.slice(sep + 2).replace(/\*\*/g, '').trim();
     const idMatch = titlePart.match(/\b(T\d+[a-z]?)\b/i);
+
+    const isFolded =
+      !idMatch &&
+      !isPlaceholderText(ln) &&
+      (/历史已收口卡折叠汇总/.test(titlePart) ||
+        (/(?:折叠汇总|归档汇总)/.test(titlePart) && (/(?:共\s*\d+\s*张)/.test(body) || /归档索引/.test(body))));
+
+    if (isFolded) {
+      const count = extractFoldedCount(body);
+      const path = extractValidMdPath(afterSep || body);
+      if (!foldedSummary) {
+        foldedSummary = { count, path, label: titlePart };
+      } else {
+        foldedSummary.count += count;
+        if (!foldedSummary.path && path) foldedSummary.path = path;
+      }
+      continue;
+    }
+
+    const statusText = afterSep || (checked ? '✅已收口' : '⬜可派');
     const bucket = classifyStatus(statusText, checked);
-    return {
+    items.push({
       id: idMatch ? idMatch[1] : '',
       title: titlePart,
       status: statusText,
       bucket,
       checked,
       isPlaceholder: isPlaceholderText(ln) || /\bT[xyz]\b/i.test(titlePart),
-    };
-  });
+    });
+  }
+
+  return { items, foldedSummary };
 }
 
 function parseDecisions(cleanText) {
@@ -332,14 +543,88 @@ function parseDecisions(cleanText) {
     const idx = headers.findIndex(h => re.test(h));
     return idx !== -1 ? idx : fallback;
   };
-  const idIdx = findCol(/^ID$/i, 0);
-  const statusIdx = findCol(/状态/, 1);
-  const titleIdx = findCol(/^决策/, 2);
-  const valIdx = findCol(/取值|口径/, 3);
-  const reasonIdx = findCol(/理由/, 4);
-  const dateIdx = findCol(/日期/, 5);
-  const replacesIdx = headers.findIndex(h => /取代了谁/.test(h));
-  const replacedByIdx = headers.findIndex(h => /被谁取代/.test(h));
+
+  const hasStdDecisionHeaders =
+    headers.some(h => /^ID$/i.test(h)) &&
+    headers.some(h => /状态/.test(h)) &&
+    headers.some(h => /^决策/.test(h));
+
+  const isVolumeTable =
+    headers.length > 0 &&
+    !hasStdDecisionHeaders &&
+    headers.some(h => /卷号/.test(h)) &&
+    headers.some(h => /文件|路径/.test(h)) &&
+    headers.some(h => /决策范围|范围|有效|ACTIVE|总条数|条数/i.test(h));
+
+  // Detect v0.6.0 --split-decisions / --archive-decisions / full-file migration quotes
+  const formalSplitCandidates = [];
+  let standaloneActiveIndexPath = '';
+  let supersededArchivePath = '';
+  let fullArchivePath = '';
+
+  const sec35Lines = sec35 ? sec35.split('\n') : [];
+  for (let i = 0; i < sec35Lines.length; i++) {
+    const rawLine = sec35Lines[i].trim();
+    if (!rawLine || /^\|.*\|$/.test(rawLine)) continue;
+
+    const formalSplit = parseFormalSplitLine(rawLine);
+    if (formalSplit) {
+      formalSplitCandidates.push(formalSplit);
+      continue;
+    }
+
+    if (!standaloneActiveIndexPath) {
+      const standIdx = parseStandaloneActiveIndexLine(rawLine);
+      if (standIdx) standaloneActiveIndexPath = standIdx;
+    }
+
+    const archHit = parseOccurredArchiveOrFullLine(rawLine);
+    if (archHit) {
+      if (archHit.supersededPath && !supersededArchivePath) {
+        supersededArchivePath = archHit.supersededPath;
+      }
+      if (archHit.fullPath && !fullArchivePath) {
+        fullArchivePath = archHit.fullPath;
+      }
+    }
+  }
+
+  const archivedQuotePath = fullArchivePath || supersededArchivePath;
+  const archivedQuoteKind = fullArchivePath ? 'full' : (supersededArchivePath ? 'superseded' : '');
+
+  const volumes = [];
+
+  if (isVolumeTable) {
+    const volCol = findCol(/卷号/, 0);
+    const rangeCol = findCol(/决策范围|范围/, 1);
+    const countCol = findCol(/有效|ACTIVE|总条数|条数/, 2);
+    const fileCol = findCol(/文件|路径/, 3);
+
+    for (let i = 0; i < table.rows.length; i++) {
+      const r = table.rows[i];
+      const volume = (r[volCol] || '').replace(/[`*]/g, '').trim();
+      const range = (r[rangeCol] || '').replace(/[`*]/g, '').trim();
+      if (!volume || volume.startsWith('【') || isPlaceholderText(volume) || isPlaceholderText(range)) {
+        continue;
+      }
+      const countText = (r[countCol] || '').replace(/[`*]/g, '').trim();
+      const cm = countText.match(/(\d+)\s*\/\s*(\d+)/);
+      const hasValidCount = Boolean(cm);
+      const vActive = cm ? parseInt(cm[1], 10) : 0;
+      const vTotal = cm ? parseInt(cm[2], 10) : 0;
+      const fileInfo = extractLinkOrPath(r[fileCol] || '');
+      volumes.push({
+        volume,
+        range,
+        active: vActive,
+        total: vTotal,
+        hasValidCount,
+        countText,
+        fileLabel: fileInfo.label,
+        filePath: fileInfo.path,
+      });
+    }
+  }
 
   const seen = new Set();
   const duplicateIds = [];
@@ -351,90 +636,101 @@ function parseDecisions(cleanText) {
   let templateCount = 0;
   const rows = [];
 
-  for (let i = 0; i < table.rows.length; i++) {
-    const r = table.rows[i];
-    const id = (r[idIdx] || '').replace(/[`*]/g, '').trim();
-    const title = (r[titleIdx] || '').replace(/`/g, '').trim();
-    // Exclude template example rows aligned with scripts/handoff_lib.py (empty ID, leading "【", or placeholder)
-    if (!id || id.startsWith('【') || isPlaceholderText(id) || isPlaceholderText(title)) {
-      templateCount += 1;
-      continue;
-    }
-    const normId = id.toUpperCase();
-    const status = (r[statusIdx] || '').replace(/[`*]/g, '').trim().toUpperCase();
-    const value = (r[valIdx] || '').replace(/`/g, '').trim();
-    const reason = (r[reasonIdx] || '').replace(/`/g, '').trim();
-    const date = (r[dateIdx] || '').replace(/`/g, '').trim();
-    const rawReplaces = replacesIdx !== -1 ? (r[replacesIdx] || '').replace(/`/g, '').trim() : '';
-    const rawReplacedBy = replacedByIdx !== -1 ? (r[replacedByIdx] || '').replace(/`/g, '').trim() : '';
-    const replacesIds = extractDecisionIds(rawReplaces);
-    const replacedByIds = extractDecisionIds(rawReplacedBy);
+  if (!isVolumeTable) {
+    const idIdx = findCol(/^ID$/i, 0);
+    const statusIdx = findCol(/状态/, 1);
+    const titleIdx = findCol(/^决策/, 2);
+    const valIdx = findCol(/取值|口径/, 3);
+    const reasonIdx = findCol(/理由/, 4);
+    const dateIdx = findCol(/日期/, 5);
+    const replacesIdx = headers.findIndex(h => /取代了谁/.test(h));
+    const replacedByIdx = headers.findIndex(h => /被谁取代/.test(h));
 
-    if (/^D-\d+$/i.test(normId)) {
-      if (seen.has(normId) && !duplicateIds.includes(normId)) {
-        duplicateIds.push(normId);
+    for (let i = 0; i < table.rows.length; i++) {
+      const r = table.rows[i];
+      const id = (r[idIdx] || '').replace(/[`*]/g, '').trim();
+      const title = (r[titleIdx] || '').replace(/`/g, '').trim();
+      // Exclude template example rows aligned with scripts/handoff_lib.py (empty ID, leading "【", or placeholder)
+      if (!id || id.startsWith('【') || isPlaceholderText(id) || isPlaceholderText(title)) {
+        templateCount += 1;
+        continue;
       }
-      seen.add(normId);
-    } else {
-      chainIssues.push(`决策 ID 格式不规范（${id}，应为 D-xx）`);
-    }
-    if (status === 'ACTIVE') active += 1;
-    if (status === 'SUPERSEDED') superseded += 1;
+      const normId = id.toUpperCase();
+      const status = (r[statusIdx] || '').replace(/[`*]/g, '').trim().toUpperCase();
+      const value = (r[valIdx] || '').replace(/`/g, '').trim();
+      const reason = (r[reasonIdx] || '').replace(/`/g, '').trim();
+      const date = (r[dateIdx] || '').replace(/`/g, '').trim();
+      const rawReplaces = replacesIdx !== -1 ? (r[replacesIdx] || '').replace(/`/g, '').trim() : '';
+      const rawReplacedBy = replacedByIdx !== -1 ? (r[replacedByIdx] || '').replace(/`/g, '').trim() : '';
+      const replacesIds = extractDecisionIds(rawReplaces);
+      const replacedByIds = extractDecisionIds(rawReplacedBy);
 
-    const rowObj = {
-      id,
-      normId,
-      status,
-      title,
-      value,
-      reason,
-      date,
-      replaces: rawReplaces,
-      replacedBy: rawReplacedBy,
-      replacesIds,
-      replacedByIds,
-    };
-    rows.push(rowObj);
-    if (/^D-\d+$/i.test(normId) && !byId.has(normId)) {
-      byId.set(normId, rowObj);
-    }
-  }
-
-  // Bidirectional chain validation aligned with scripts/check_handoff.py check_decision_chain_a013
-  if (statusIdx !== -1 && replacedByIdx !== -1) {
-    const reportedPairs = new Set();
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      if (!r.normId) continue;
-      if (r.status === 'SUPERSEDED' && r.replacedByIds.length === 0) {
-        brokenSuperseded.push(r.id);
-        chainIssues.push(`${r.id} 为 SUPERSEDED 但未填「被谁取代」`);
-      } else if (r.status === 'ACTIVE' && !isEmptyCell(r.replacedBy)) {
-        chainIssues.push(`${r.id} 为 ACTIVE 但填了「被谁取代」（${r.replacedBy}）`);
-      }
-
-      if (replacesIdx !== -1) {
-        for (let j = 0; j < r.replacesIds.length; j++) {
-          const target = r.replacesIds[j];
-          if (!byId.has(target)) continue; // target migrated out of table: do not flag
-          const tr = byId.get(target);
-          if (tr.status !== 'SUPERSEDED' || !tr.replacedByIds.includes(r.normId)) {
-            reportedPairs.add(`${r.normId}->${target}`);
-            chainIssues.push(
-              `${r.id}／${tr.id}（${r.id} 写取代 ${tr.id}，但 ${tr.id} 状态=${tr.status || '空'}、被谁取代=${tr.replacedBy || '空'}）`
-            );
-          }
+      if (/^D-\d+$/i.test(normId)) {
+        if (seen.has(normId) && !duplicateIds.includes(normId)) {
+          duplicateIds.push(normId);
         }
-        if (r.status === 'SUPERSEDED') {
-          for (let k = 0; k < r.replacedByIds.length; k++) {
-            const newer = r.replacedByIds[k];
-            if (!byId.has(newer) || reportedPairs.has(`${newer}->${r.normId}`)) continue;
-            const nr = byId.get(newer);
-            if (!nr.replacesIds.includes(r.normId)) {
-              reportedPairs.add(`${newer}->${r.normId}`);
+        seen.add(normId);
+      } else {
+        chainIssues.push(`决策 ID 格式不规范（${id}，应为 D-xx）`);
+      }
+      if (status === 'ACTIVE') active += 1;
+      if (status === 'SUPERSEDED') superseded += 1;
+
+      const rowObj = {
+        id,
+        normId,
+        status,
+        title,
+        value,
+        reason,
+        date,
+        replaces: rawReplaces,
+        replacedBy: rawReplacedBy,
+        replacesIds,
+        replacedByIds,
+      };
+      rows.push(rowObj);
+      if (/^D-\d+$/i.test(normId) && !byId.has(normId)) {
+        byId.set(normId, rowObj);
+      }
+    }
+
+    // Bidirectional chain validation aligned with scripts/check_handoff.py check_decision_chain_a013
+    if (statusIdx !== -1 && replacedByIdx !== -1) {
+      const reportedPairs = new Set();
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r.normId) continue;
+        if (r.status === 'SUPERSEDED' && r.replacedByIds.length === 0) {
+          brokenSuperseded.push(r.id);
+          chainIssues.push(`${r.id} 为 SUPERSEDED 但未填「被谁取代」`);
+        } else if (r.status === 'ACTIVE' && !isEmptyCell(r.replacedBy)) {
+          chainIssues.push(`${r.id} 为 ACTIVE 但填了「被谁取代」（${r.replacedBy}）`);
+        }
+
+        if (replacesIdx !== -1) {
+          for (let j = 0; j < r.replacesIds.length; j++) {
+            const target = r.replacesIds[j];
+            if (!byId.has(target)) continue; // target migrated out of table: do not flag
+            const tr = byId.get(target);
+            if (tr.status !== 'SUPERSEDED' || !tr.replacedByIds.includes(r.normId)) {
+              reportedPairs.add(`${r.normId}->${target}`);
               chainIssues.push(
-                `${nr.id}／${r.id}（${r.id} 写被 ${nr.id} 取代，但 ${nr.id} 取代了谁=${nr.replaces || '空'}）`
+                `${r.id}／${tr.id}（${r.id} 写取代 ${tr.id}，但 ${tr.id} 状态=${tr.status || '空'}、被谁取代=${tr.replacedBy || '空'}）`
               );
+            }
+          }
+          if (r.status === 'SUPERSEDED') {
+            for (let k = 0; k < r.replacedByIds.length; k++) {
+              const newer = r.replacedByIds[k];
+              if (!byId.has(newer) || reportedPairs.has(`${newer}->${r.normId}`)) continue;
+              const nr = byId.get(newer);
+              if (!nr.replacesIds.includes(r.normId)) {
+                reportedPairs.add(`${newer}->${r.normId}`);
+                chainIssues.push(
+                  `${nr.id}／${r.id}（${r.id} 写被 ${nr.id} 取代，但 ${nr.id} 取代了谁=${nr.replaces || '空'}）`
+                );
+              }
             }
           }
         }
@@ -442,17 +738,156 @@ function parseDecisions(cleanText) {
     }
   }
 
+  const sumVolTotal = volumes.reduce((acc, v) => acc + v.total, 0);
+  const sumVolActive = volumes.reduce((acc, v) => acc + v.active, 0);
+  const sumVolSuperseded = Math.max(0, sumVolTotal - sumVolActive);
+
+  let chosenSplitQuote = null;
+  if (formalSplitCandidates.length > 0) {
+    if (isVolumeTable && volumes.length > 0) {
+      chosenSplitQuote =
+        formalSplitCandidates.find(
+          c =>
+            (c.total === null || c.total === sumVolTotal) &&
+            (c.active === null || c.active === sumVolActive) &&
+            (c.volumeCount === null || c.volumeCount === volumes.length)
+        ) || formalSplitCandidates[0];
+    } else {
+      chosenSplitQuote = formalSplitCandidates.find(c => Boolean(c.activeIndexPath)) || formalSplitCandidates[0];
+    }
+  }
+
+  const splitQuoteMatched = Boolean(chosenSplitQuote && chosenSplitQuote.activeIndexPath);
+  const isSplit = isVolumeTable || (rows.length === 0 && splitQuoteMatched);
+  const splitMismatchIssues = [];
+
+  let splitMeta;
+  let finalTotal = rows.length;
+  let finalActive = active;
+  let finalSuperseded = superseded;
+
+  if (isSplit) {
+    let allVolCountsValid = volumes.length > 0;
+    for (let i = 0; i < volumes.length; i++) {
+      const v = volumes[i];
+      if (!v.hasValidCount) {
+        allVolCountsValid = false;
+        splitMismatchIssues.push(`分卷表 ${v.volume} 缺少有效的「有效/总条数」计数`);
+      } else if (v.active > v.total) {
+        allVolCountsValid = false;
+        splitMismatchIssues.push(`分卷表 ${v.volume} 有效数（${v.active}）大于总数（${v.total}）`);
+      }
+    }
+
+    if (formalSplitCandidates.length > 1) {
+      const first = formalSplitCandidates[0];
+      const hasConflictingQuote = formalSplitCandidates.some(
+        c =>
+          (c.total !== null && first.total !== null && c.total !== first.total) ||
+          (c.active !== null && first.active !== null && c.active !== first.active) ||
+          (c.superseded !== null && first.superseded !== null && c.superseded !== first.superseded) ||
+          (c.volumeCount !== null && first.volumeCount !== null && c.volumeCount !== first.volumeCount) ||
+          (c.activeIndexPath && first.activeIndexPath && c.activeIndexPath !== first.activeIndexPath)
+      );
+      if (hasConflictingQuote) {
+        splitMismatchIssues.push('检测到多条不一致的分卷声明，请核对');
+      }
+    }
+
+    if (chosenSplitQuote && volumes.length > 0 && allVolCountsValid) {
+      if (chosenSplitQuote.total !== null && chosenSplitQuote.total !== sumVolTotal) {
+        splitMismatchIssues.push(`分卷声明总计 ${chosenSplitQuote.total} 条与卷表汇总 ${sumVolTotal} 条不一致`);
+      }
+      if (chosenSplitQuote.active !== null && chosenSplitQuote.active !== sumVolActive) {
+        splitMismatchIssues.push(`分卷声明 ACTIVE ${chosenSplitQuote.active} 条与卷表汇总 ${sumVolActive} 条不一致`);
+      }
+      if (chosenSplitQuote.superseded !== null && chosenSplitQuote.superseded !== sumVolSuperseded) {
+        splitMismatchIssues.push(`分卷声明 SUPERSEDED ${chosenSplitQuote.superseded} 条与卷表汇总 ${sumVolSuperseded} 条不一致`);
+      }
+      if (chosenSplitQuote.volumeCount !== null && chosenSplitQuote.volumeCount !== volumes.length) {
+        splitMismatchIssues.push(`分卷声明分 ${chosenSplitQuote.volumeCount} 卷与卷表 ${volumes.length} 卷不一致`);
+      }
+    } else if (
+      chosenSplitQuote &&
+      chosenSplitQuote.total !== null &&
+      chosenSplitQuote.active !== null &&
+      chosenSplitQuote.superseded !== null &&
+      chosenSplitQuote.active + chosenSplitQuote.superseded !== chosenSplitQuote.total
+    ) {
+      splitMismatchIssues.push(
+        `分卷声明条数不自洽（ACTIVE ${chosenSplitQuote.active} + SUPERSEDED ${chosenSplitQuote.superseded} ≠ 总计 ${chosenSplitQuote.total}）`
+      );
+    }
+
+    const useVolumeTotals = volumes.length > 0 && allVolCountsValid;
+    const splitTotal = useVolumeTotals
+      ? sumVolTotal
+      : (chosenSplitQuote && chosenSplitQuote.total !== null ? chosenSplitQuote.total : sumVolTotal);
+    const splitActive = useVolumeTotals
+      ? sumVolActive
+      : (chosenSplitQuote && chosenSplitQuote.active !== null ? chosenSplitQuote.active : sumVolActive);
+    const splitSuperseded = useVolumeTotals
+      ? sumVolSuperseded
+      : (chosenSplitQuote && chosenSplitQuote.superseded !== null
+        ? chosenSplitQuote.superseded
+        : Math.max(0, splitTotal - splitActive));
+    const splitVolumeCount = volumes.length > 0
+      ? volumes.length
+      : (chosenSplitQuote && chosenSplitQuote.volumeCount !== null ? chosenSplitQuote.volumeCount : 0);
+    const boundActiveIndexPath =
+      (chosenSplitQuote && chosenSplitQuote.activeIndexPath) ||
+      (isVolumeTable ? standaloneActiveIndexPath : '');
+
+    splitMeta = {
+      isSplit: true,
+      total: splitTotal,
+      active: splitActive,
+      superseded: splitSuperseded,
+      volumeCount: splitVolumeCount,
+      activeIndexPath: boundActiveIndexPath,
+      archivedQuotePath,
+      archivedQuoteKind,
+      supersededArchivePath,
+      fullArchivePath,
+      hasMismatch: splitMismatchIssues.length > 0,
+      mismatchIssues: splitMismatchIssues,
+      volumes,
+    };
+    finalTotal = splitTotal;
+    finalActive = splitActive;
+    finalSuperseded = splitSuperseded;
+  } else {
+    splitMeta = {
+      isSplit: false,
+      total: 0,
+      active: 0,
+      superseded: 0,
+      volumeCount: 0,
+      activeIndexPath: '',
+      archivedQuotePath,
+      archivedQuoteKind,
+      supersededArchivePath,
+      fullArchivePath,
+      hasMismatch: false,
+      mismatchIssues: [],
+      volumes: [],
+    };
+  }
+
   return {
-    exists: /##\s*3\.5\s*决策登记表/.test(cleanText) || (sec35.length > 0 && table.headers.length > 0),
-    total: rows.length,
-    active,
-    superseded,
+    exists:
+      /##\s*3\.5\s*决策登记表/.test(cleanText) ||
+      (sec35.length > 0 && (table.headers.length > 0 || isSplit || Boolean(archivedQuotePath))),
+    total: finalTotal,
+    active: finalActive,
+    superseded: finalSuperseded,
     templateCount,
     duplicateIds,
     brokenSuperseded,
     chainIssues,
     hasSplitTable: table.hasSplitTable,
     splitRows: table.splitRows,
+    split: splitMeta,
     rows,
   };
 }
@@ -579,17 +1014,42 @@ function parseRootAgents(cleanText) {
 function parseCardIndex(cleanText) {
   const secList = extractSection(cleanText, /^任务卡清单/);
   const tbl = parseMarkdownTable(secList || cleanText);
-  const allCards = tbl.rows.map(r => {
+  const allCards = [];
+  let foldedSummary = null;
+
+  for (let i = 0; i < tbl.rows.length; i++) {
+    const r = tbl.rows[i];
     const id = (r[0] || '').replace(/[`*]/g, '').trim();
     const title = (r[1] || '').replace(/\*\*/g, '').trim();
     const status = (r[2] || '').trim();
     const dep = (r[3] || '').trim();
     const fileInfo = extractLinkOrPath(r[4] || '');
+
+    const isCardId = /^T\d+[a-z]?$/i.test(id);
+    const isFoldedRow =
+      !isPlaceholderText(title) &&
+      (id === '归档汇总' ||
+        (!isCardId && /已归档/.test(status)) ||
+        (!isCardId && /(?:归档汇总|折叠汇总)/.test(id + ' ' + title)));
+
+    if (isFoldedRow) {
+      const count = extractFoldedCount(title + ' ' + id + ' ' + status);
+      const path = extractValidMdPath(r[4] || '') || (isValidMdPath(fileInfo.path) ? fileInfo.path : '');
+      const label = title || id;
+      if (!foldedSummary) {
+        foldedSummary = { count, path, label };
+      } else {
+        foldedSummary.count += count;
+        if (!foldedSummary.path && path) foldedSummary.path = path;
+      }
+      continue;
+    }
+
     const bucket = classifyStatus(status, false);
     const isPlaceholder =
       isPlaceholderText(title) ||
       /^T[xyz]$/i.test(id);
-    return {
+    allCards.push({
       id,
       title,
       status,
@@ -598,13 +1058,15 @@ function parseCardIndex(cleanText) {
       fileLabel: fileInfo.label,
       filePath: fileInfo.path,
       isPlaceholder,
-    };
-  });
+    });
+  }
+
   const realCards = allCards.filter(c => !c.isPlaceholder);
   return {
     headers: tbl.headers,
     allCards,
     cards: realCards,
+    foldedSummary,
     templateCount: allCards.length - realCards.length,
     hasSplitTable: tbl.hasSplitTable,
     splitRows: tbl.splitRows,
@@ -628,6 +1090,7 @@ export function analyzeOverview(name, text, sizeBytes) {
   };
 
   let stats = null;
+  let foldedSummary = null;
   let decisions = null;
   let tldr = null;
   let lines = [];
@@ -636,9 +1099,10 @@ export function analyzeOverview(name, text, sizeBytes) {
 
   if (docType === 'agents') {
     tldr = parseTldrAndBlockers(clean);
-    const allBoardItems = parseBoardItems(clean);
-    const realBoardItems = allBoardItems.filter(it => !it.isPlaceholder);
-    stats = computeCardStats(realBoardItems);
+    const boardParsed = parseBoardSection(clean);
+    foldedSummary = boardParsed.foldedSummary;
+    const realBoardItems = boardParsed.items.filter(it => !it.isPlaceholder);
+    stats = computeCardStats(realBoardItems, foldedSummary ? foldedSummary.count : 0);
     decisions = parseDecisions(clean);
 
     const h004Ok = tldr.hasTldrHeader && !tldr.tldrHasTodo && tldr.lines.length > 0;
@@ -649,25 +1113,35 @@ export function analyzeOverview(name, text, sizeBytes) {
       h004Ok ? `已填写 ${tldr.lines.length} 条速读要点` : '缺少 TL;DR 或仍含【待填】占位符'
     );
 
-    const h008Ok = realBoardItems.length > 0;
+    const hasFoldedSummary = Boolean(foldedSummary);
+    const h008Ok = realBoardItems.length > 0 || stats.folded > 0 || hasFoldedSummary;
+    const h008Detail = h008Ok
+      ? (stats.folded > 0
+        ? `共 ${stats.total} 张卡（展开 ${stats.visibleTotal} 张：明确已收口 ${stats.done} / 未收口 ${stats.open}；历史折叠 ${stats.folded} 张，含已收口/作废未细分）`
+        : `共 ${stats.total} 张卡，已收口 ${stats.done} 张（${stats.completionPct}%）`)
+      : '§4 任务看板为空或仅含示例占位行';
     addCheck(
       'H008',
       '§4 任务看板存在真实条目',
       h008Ok ? 'pass' : 'fail',
-      h008Ok
-        ? `共 ${stats.total} 张卡，已收口 ${stats.done} 张（${stats.completionPct}%）`
-        : '§4 任务看板为空或仅含示例占位行'
+      h008Detail
     );
 
+    const splitMismatchIssues = (decisions.split && decisions.split.mismatchIssues) || [];
+    const a001Detail = decisions.exists
+      ? (decisions.split && decisions.split.isSplit
+        ? (splitMismatchIssues.length > 0
+          ? `已按卷迁出：按卷表复算共 ${decisions.total} 条（ACTIVE ${decisions.active} / SUPERSEDED ${decisions.superseded}，分 ${decisions.split.volumeCount} 卷；与分卷声明不一致，请核对）`
+          : `已按卷迁出：共 ${decisions.total} 条（ACTIVE ${decisions.active} / SUPERSEDED ${decisions.superseded}，分 ${decisions.split.volumeCount} 卷）`)
+        : (decisions.total > 0
+          ? `共 ${decisions.total} 条（ACTIVE ${decisions.active} / SUPERSEDED ${decisions.superseded}）`
+          : (decisions.split && decisions.split.archivedQuotePath ? `已登记归档指针（${decisions.split.archivedQuotePath}）` : '0 条已登记决策')))
+      : '未检测到 §3.5 决策登记表';
     addCheck(
       'A001',
       '§3.5 决策登记表存在',
       decisions.exists ? 'pass' : 'warn',
-      decisions.exists
-        ? (decisions.total > 0
-          ? `共 ${decisions.total} 条（ACTIVE ${decisions.active} / SUPERSEDED ${decisions.superseded}）`
-          : '0 条已登记决策')
-        : '未检测到 §3.5 决策登记表'
+      a001Detail
     );
 
     const kb = (bytes / 1024).toFixed(1);
@@ -678,18 +1152,24 @@ export function analyzeOverview(name, text, sizeBytes) {
       `当前 ${kb} KB（上限 25 KB）`
     );
 
-    const a013Ok = decisions.duplicateIds.length === 0 && decisions.chainIssues.length === 0 && !decisions.hasSplitTable;
+    const a013Ok =
+      decisions.duplicateIds.length === 0 &&
+      decisions.chainIssues.length === 0 &&
+      !decisions.hasSplitTable &&
+      splitMismatchIssues.length === 0;
     const a013Parts = [];
     if (decisions.duplicateIds.length > 0) a013Parts.push(`重复 ID：${decisions.duplicateIds.join(', ')}`);
     if (decisions.chainIssues.length > 0) a013Parts.push(...decisions.chainIssues.slice(0, 4));
     if (decisions.hasSplitTable) a013Parts.push(`决策表存在空行分断（另有 ${decisions.splitRows} 行未并入）`);
+    if (splitMismatchIssues.length > 0) a013Parts.push(...splitMismatchIssues.slice(0, 4));
+    const a013OkDetail = decisions.split && decisions.split.isSplit
+      ? `已按卷迁出（共 ${decisions.total} 条，分 ${decisions.split.volumeCount} 卷，详见活跃索引）`
+      : (decisions.total > 0 ? `已核验 ${decisions.total} 条决策` : '0 条已登记决策');
     addCheck(
       'A013',
       '§3.5 决策 ID 无重复且取代链自洽',
       a013Ok ? 'pass' : 'warn',
-      a013Ok
-        ? (decisions.total > 0 ? `已核验 ${decisions.total} 条决策` : '0 条已登记决策')
-        : a013Parts.join('；')
+      a013Ok ? a013OkDetail : a013Parts.join('；')
     );
 
     addCheck(
@@ -739,16 +1219,21 @@ export function analyzeOverview(name, text, sizeBytes) {
   } else if (docType === 'card_index') {
     const idxParsed = parseCardIndex(clean);
     cards = idxParsed.cards;
-    stats = computeCardStats(cards);
+    foldedSummary = idxParsed.foldedSummary;
+    stats = computeCardStats(cards, foldedSummary ? foldedSummary.count : 0);
 
-    const h008Ok = cards.length > 0;
+    const hasFoldedSummary = Boolean(foldedSummary);
+    const h008Ok = cards.length > 0 || stats.folded > 0 || hasFoldedSummary;
+    const h008Detail = h008Ok
+      ? (stats.folded > 0
+        ? `共 ${stats.total} 张卡（展开 ${stats.visibleTotal} 张：明确已收口 ${stats.done} / 未收口 ${stats.open}；历史折叠 ${stats.folded} 张，含已收口/作废未细分）`
+        : `共 ${stats.total} 张卡，已收口 ${stats.done} 张，未收口 ${stats.open} 张`)
+      : '任务卡清单为空或仅含示例占位行';
     addCheck(
       'H008',
       '任务卡清单存在真实条目',
       h008Ok ? 'pass' : 'fail',
-      h008Ok
-        ? `共 ${stats.total} 张卡，已收口 ${stats.done} 张，未收口 ${stats.open} 张`
-        : '任务卡清单为空或仅含示例占位行'
+      h008Detail
     );
 
     const kb = (bytes / 1024).toFixed(1);
@@ -794,12 +1279,20 @@ export function analyzeOverview(name, text, sizeBytes) {
   let message = '';
   if (docType === 'agents') {
     const blockNote = tldr && tldr.hasBlocker ? ` · 🚧 有阻塞` : '';
-    message = `[AGENTS.md] 任务 ${stats.done}/${stats.total} 已收口 (${stats.completionPct}%) · 未收口 ${stats.open} · 待复核 ${stats.waitingReview}${blockNote} · 体检 ${healthLabel}`;
+    if (stats.folded > 0) {
+      message = `[AGENTS.md] 共 ${stats.total} 张卡（展开 ${stats.visibleTotal} 张：明确已收口 ${stats.done} / 未收口 ${stats.open}；历史折叠 ${stats.folded} 张，含已收口/作废未细分）· 待复核 ${stats.waitingReview}${blockNote} · 体检 ${healthLabel}`;
+    } else {
+      message = `[AGENTS.md] 任务 ${stats.done}/${stats.total} 已收口 (${stats.completionPct}%) · 未收口 ${stats.open} · 待复核 ${stats.waitingReview}${blockNote} · 体检 ${healthLabel}`;
+    }
   } else if (docType === 'root_agents') {
     const blockNote = project && project.hasBlocker ? ` · 🚧 跨线阻塞` : '';
     message = `[ROOT_AGENTS.md] 共 ${lines.length} 条线${blockNote} · 体检 ${healthLabel}`;
   } else if (docType === 'card_index') {
-    message = `[任务卡_README.md] 任务 ${stats.done}/${stats.total} 已收口 (${stats.completionPct}%) · 未收口 ${stats.open} · 待复核 ${stats.waitingReview} · 体检 ${healthLabel}`;
+    if (stats.folded > 0) {
+      message = `[任务卡_README.md] 共 ${stats.total} 张卡（展开 ${stats.visibleTotal} 张：明确已收口 ${stats.done} / 未收口 ${stats.open}；历史折叠 ${stats.folded} 张，含已收口/作废未细分）· 待复核 ${stats.waitingReview} · 体检 ${healthLabel}`;
+    } else {
+      message = `[任务卡_README.md] 任务 ${stats.done}/${stats.total} 已收口 (${stats.completionPct}%) · 未收口 ${stats.open} · 待复核 ${stats.waitingReview} · 体检 ${healthLabel}`;
+    }
   } else {
     message = `[${docType}] 体检 ${healthLabel}`;
   }
@@ -809,6 +1302,7 @@ export function analyzeOverview(name, text, sizeBytes) {
     bytes,
     todos,
     stats,
+    foldedSummary,
     decisions,
     tldr,
     project,

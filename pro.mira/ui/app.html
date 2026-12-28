@@ -21,132 +21,908 @@
       --sans: var(--font-sans, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif);
       --mono: var(--font-mono, "Cascadia Code", "JetBrains Mono", Consolas, monospace);
     }
-    * { box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; }
     html, body {
-      margin: 0; padding: 0; height: 100%;
-      background: var(--bg); color: var(--fg);
-      font-family: var(--sans); font-size: 13px; line-height: 1.5;
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      max-width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.48;
       overflow-x: hidden;
     }
     code {
-      font-family: var(--mono); font-size: 11px;
-      background: var(--muted-bg); padding: 1px 4px; border-radius: 4px;
-      word-break: break-word; overflow-wrap: anywhere;
-    }
-    .app { display: flex; flex-direction: column; height: 100%; width: 100%; }
-    .header {
-      padding: 12px 14px; border-bottom: 1px solid var(--line); background: var(--surface);
-    }
-    .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .brand-title { font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
-    .ver {
-      font-size: 11px; color: var(--brand); background: var(--sec);
-      padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap;
-    }
-    .brand-sub { font-size: 11.5px; color: var(--muted-fg); margin-top: 4px; }
-    .content {
-      flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px 14px 24px;
-      display: flex; flex-direction: column; gap: 11px;
-    }
-    .card {
-      background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px;
-      max-width: 100%;
-    }
-    .card.philosophy {
-      border-color: rgba(22,163,74,.28);
-      background: linear-gradient(180deg, rgba(22,163,74,.07), var(--surface) 58%);
-    }
-    .card.step0-card {
-      border-color: rgba(217,119,6,.34);
-      background: linear-gradient(180deg, rgba(217,119,6,.07), var(--surface) 64%);
-    }
-    .card.daily-card {
-      border-color: rgba(37,99,235,.22);
-    }
-    .phil-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
-    .card.highlight {
-      border-color: rgba(37,99,235,.32);
-      background: linear-gradient(180deg, rgba(238,242,255,.55), var(--surface) 44%);
-    }
-    .sec-title { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-    .sec-desc { font-size: 11.5px; color: var(--muted-fg); margin-top: 3px; word-break: break-word; }
-    details.details-card { padding: 0; }
-    details.details-card > summary {
-      list-style: none; cursor: pointer; padding: 11px 12px;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      font-size: 12.5px; font-weight: 700; user-select: none;
-    }
-    details.details-card > summary::-webkit-details-marker { display: none; }
-    .summary-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; word-break: break-word; }
-    .summary-right { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; }
-    .chev { font-size: 10px; color: var(--muted-fg); transition: transform .15s; display: inline-block; }
-    details.details-card[open] .chev { transform: rotate(180deg); }
-    .details-body {
-      padding: 0 12px 12px; border-top: 1px solid var(--line);
-    }
-    .prompt-list { display: flex; flex-direction: column; gap: 8px; margin-top: 9px; }
-    .prompt-item {
-      border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: var(--bg);
-      display: flex; flex-direction: column; gap: 6px; max-width: 100%;
-    }
-    .prompt-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .prompt-label { font-weight: 650; font-size: 12px; word-break: break-word; }
-    .prompt-code {
-      font-family: var(--mono); font-size: 11px; line-height: 1.5; color: var(--fg);
-      background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
-      padding: 7px 8px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
-    }
-    .btn {
-      padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line);
-      background: var(--surface); color: var(--fg); font-size: 11.5px; font-weight: 600;
-      cursor: pointer; white-space: nowrap; transition: background .15s, opacity .15s;
-    }
-    .btn:hover { background: var(--muted-bg); }
-    .btn.primary { background: var(--brand); color: var(--brand-fg); border-color: transparent; }
-    .btn.primary:hover { opacity: .92; }
-    .btn.warn-btn { background: var(--warn); color: #ffffff; border-color: transparent; }
-    .btn.warn-btn:hover { opacity: .92; }
-    .role-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-    .role-row {
-      display: grid; grid-template-columns: 74px 1fr; gap: 8px; align-items: start;
-      padding: 6px 8px; border-radius: 7px; background: var(--bg); border: 1px solid var(--line);
-    }
-    .role-tag {
-      font-size: 11.5px; font-weight: 700; color: var(--brand); background: var(--sec);
-      border-radius: 6px; padding: 2px 6px; text-align: center;
-    }
-    .role-desc { font-size: 11.5px; color: var(--fg); word-break: break-word; }
-    .flow-wrap { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
-    .flow-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 6px; }
-    .chip {
-      display: inline-flex; align-items: center; gap: 3px;
-      padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 600;
-      border: 1px solid var(--line); background: var(--muted-bg); color: var(--fg);
-      white-space: nowrap;
-    }
-    .chip.brand { background: var(--sec); color: var(--brand); border-color: rgba(37,99,235,.26); }
-    .chip.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
-    .chip.ok { background: rgba(22,163,74,.12); color: var(--ok); border-color: rgba(22,163,74,.32); }
-    .chip.danger { background: rgba(220,38,38,.12); color: var(--danger); border-color: rgba(220,38,38,.32); }
-    .arrow { color: var(--muted-fg); font-size: 11px; font-weight: 700; }
-    .note-bar {
-      margin-top: 8px; font-size: 11px; color: var(--muted-fg);
-      background: var(--muted-bg); border-radius: 6px; padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--muted-bg);
+      padding: 1px 4px;
+      border-radius: 4px;
+      overflow-wrap: anywhere;
       word-break: break-word;
     }
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      height: 100%;
+      overflow-x: hidden;
+    }
+    .header {
+      flex-shrink: 0;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .brand-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .ver {
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--brand);
+      background: var(--sec);
+      border: 1px solid rgba(37, 99, 235, .2);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 600;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--muted-fg);
+      margin-top: 4px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .content {
+      flex: 1;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 11px 13px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      flex-shrink: 0;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 11px;
+    }
+    .card.reviewer-card {
+      border-color: rgba(37, 99, 235, .28);
+      background: linear-gradient(180deg, rgba(238, 242, 255, .48), var(--surface) 38%);
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .sec-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .sec-desc {
+      font-size: 11.5px;
+      color: var(--muted-fg);
+      margin-top: 4px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .chip-section {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .group-label {
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--muted-fg);
+      letter-spacing: .01em;
+    }
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .sub-toggle-row {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .sub-toggle-row.hidden {
+      display: none;
+    }
+    .sub-label {
+      font-size: 11px;
+      color: var(--muted-fg);
+      font-weight: 600;
+    }
+    .chip-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--muted-bg);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      cursor: pointer;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      text-align: center;
+      transition: background .14s, color .14s, border-color .14s;
+    }
+    .chip-btn:hover {
+      border-color: rgba(37, 99, 235, .42);
+      background: var(--sec);
+    }
+    .chip-btn[aria-pressed="true"] {
+      background: var(--brand);
+      color: var(--brand-fg);
+      border-color: var(--brand);
+    }
+    .chip-btn.pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+    .prompt-wrap {
+      margin-top: 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px 9px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .prompt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .prompt-label {
+      font-size: 11.5px;
+      font-weight: 650;
+      color: var(--fg);
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .prompt-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+    .discover-bar {
+      margin-top: 8px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px dashed rgba(37, 99, 235, .32);
+      background: rgba(255, 255, 255, .75);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .discover-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .discover-meta {
+      font-size: 11px;
+      color: var(--muted-fg);
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .discover-meta strong {
+      color: var(--fg);
+    }
+    .mode-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+    .hidden {
+      display: none !important;
+    }
+    .model-list {
+      margin-top: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-right: 2px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .model-opt {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: var(--sans);
+      text-align: left;
+      cursor: pointer;
+      transition: background .12s, border-color .12s;
+    }
+    .model-opt:hover {
+      border-color: rgba(37, 99, 235, .45);
+      background: var(--sec);
+    }
+    .model-opt[aria-pressed="true"] {
+      border-color: var(--brand);
+      background: rgba(37, 99, 235, .1);
+    }
+    .model-chk {
+      flex-shrink: 0;
+      width: 15px;
+      height: 15px;
+      margin-top: 1px;
+      border-radius: 4px;
+      border: 1.5px solid var(--line);
+      background: var(--surface);
+      color: var(--brand-fg);
+      font-size: 10px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .model-opt[aria-pressed="true"] .model-chk {
+      background: var(--brand);
+      border-color: var(--brand);
+    }
+    .model-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .model-name {
+      font-size: 11.5px;
+      font-weight: 650;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .model-sub {
+      font-size: 10.5px;
+      color: var(--muted-fg);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .empty-hint {
+      font-size: 11px;
+      color: var(--muted-fg);
+      padding: 8px;
+      text-align: center;
+      border: 1px dashed var(--line);
+      border-radius: 7px;
+    }
+    .paste-panel {
+      margin-top: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .paste-box {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      min-height: 74px;
+      max-height: 140px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 7px 8px;
+      border: 1px solid var(--brand);
+      border-radius: 7px;
+      background: var(--surface);
+      color: var(--fg);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.42;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      outline: none;
+    }
+    .paste-box:focus {
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, .18);
+    }
+    .paste-box:empty::before {
+      content: attr(data-placeholder);
+      color: var(--muted-fg);
+      font-family: var(--sans);
+      pointer-events: none;
+    }
+    .badge-enabled {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 5px;
+      margin-left: 4px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #15803d;
+      background: rgba(22, 163, 74, .13);
+      border: 1px solid rgba(22, 163, 74, .3);
+      vertical-align: middle;
+    }
+    .badge-removing {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 5px;
+      margin-left: 4px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #b91c1c;
+      background: rgba(220, 38, 38, .1);
+      border: 1px solid rgba(220, 38, 38, .3);
+      vertical-align: middle;
+    }
+    .badge-adding {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 5px;
+      margin-left: 4px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--sec);
+      border: 1px solid rgba(37, 99, 235, .3);
+      vertical-align: middle;
+    }
+    .badge-unverified {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 5px;
+      margin-left: 4px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #b45309;
+      background: rgba(217, 119, 6, .12);
+      border: 1px solid rgba(217, 119, 6, .35);
+      vertical-align: middle;
+    }
+    .selected-pool {
+      margin-top: 6px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .pool-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .pool-chips {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .pool-item {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid rgba(37, 99, 235, .28);
+      background: var(--surface);
+      color: var(--fg);
+      font-size: 11px;
+      cursor: grab;
+      user-select: none;
+      transition: background .12s, border-color .12s, opacity .12s;
+    }
+    .pool-item:active {
+      cursor: grabbing;
+    }
+    .pool-item.is-priority {
+      border-color: var(--brand);
+      background: rgba(37, 99, 235, .09);
+    }
+    .pool-item.dragging {
+      opacity: .45;
+    }
+    .pool-item.drag-over {
+      border-color: var(--brand);
+      box-shadow: 0 -2px 0 0 var(--brand);
+    }
+    .pool-grip {
+      flex-shrink: 0;
+      color: var(--muted-fg);
+      font-size: 11px;
+      letter-spacing: -1px;
+      line-height: 1;
+    }
+    .pool-rank {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 5px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: var(--muted-bg);
+      color: var(--muted-fg);
+    }
+    .pool-item.is-priority .pool-rank {
+      background: var(--brand);
+      color: var(--brand-fg);
+    }
+    .pool-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.3;
+    }
+    .pool-name {
+      font-weight: 650;
+      color: var(--fg);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .pool-sub {
+      font-size: 10px;
+      color: var(--muted-fg);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .pool-ops {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .pool-op-btn {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--muted-fg);
+      border-radius: 4px;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-size: 11px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .pool-op-btn:hover:not(:disabled) {
+      color: var(--fg);
+      border-color: var(--brand);
+      background: var(--sec);
+    }
+    .pool-op-btn:disabled {
+      opacity: .35;
+      cursor: default;
+    }
+    .prompt-code {
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.48;
+      color: var(--fg);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 8px;
+      min-width: 0;
+      max-width: 100%;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .card-foot {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px dashed var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .foot-hint {
+      font-size: 11px;
+      color: var(--muted-fg);
+      min-width: 0;
+      flex: 1 1 120px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--fg);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.3;
+      cursor: pointer;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      text-align: center;
+      transition: background .14s, opacity .14s, border-color .14s;
+    }
+    .btn:hover {
+      background: var(--muted-bg);
+    }
+    .btn.primary {
+      background: var(--brand);
+      color: var(--brand-fg);
+      border-color: transparent;
+    }
+    .btn.primary:hover {
+      opacity: .92;
+    }
+    .btn.subtle {
+      background: var(--sec);
+      color: var(--brand);
+      border-color: rgba(37, 99, 235, .25);
+      font-size: 11px;
+      padding: 3px 8px;
+    }
+    .btn.subtle:hover {
+      opacity: .9;
+    }
+    .btn.warn-btn {
+      background: var(--warn);
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .btn.warn-btn:hover {
+      opacity: .92;
+    }
+    details.details-card {
+      flex-shrink: 0;
+      padding: 0;
+      overflow: hidden;
+    }
+    details.details-card > summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 10px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-size: 12.5px;
+      font-weight: 700;
+      user-select: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    details.details-card > summary::-webkit-details-marker {
+      display: none;
+    }
+    .summary-left {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      flex: 1 1 120px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .summary-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 100%;
+      flex-shrink: 0;
+    }
+    .chev {
+      font-size: 10px;
+      color: var(--muted-fg);
+      transition: transform .15s;
+      display: inline-block;
+    }
+    details.details-card[open] .chev {
+      transform: rotate(180deg);
+    }
+    .details-body {
+      padding: 0 11px 11px;
+      border-top: 1px solid var(--line);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .prompt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 8px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .prompt-list .prompt-wrap {
+      margin-top: 0;
+    }
+    .note-bar {
+      margin-top: 7px;
+      font-size: 11px;
+      color: var(--muted-fg);
+      background: var(--muted-bg);
+      border-radius: 6px;
+      padding: 6px 8px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .custom-hint {
+      margin-top: 6px;
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--muted-fg);
+      background: var(--muted-bg);
+      border-radius: 6px;
+      padding: 5px 7px;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .custom-hint.hidden {
+      display: none;
+    }
+    .sub-block {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid var(--line);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .role-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .role-row {
+      display: grid;
+      grid-template-columns: 54px minmax(0, 1fr);
+      gap: 6px;
+      align-items: start;
+      padding: 5px 7px;
+      border-radius: 7px;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      min-width: 0;
+      max-width: 100%;
+    }
+    .role-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand);
+      background: var(--sec);
+      border-radius: 5px;
+      padding: 2px 4px;
+      text-align: center;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .role-desc {
+      font-size: 11.5px;
+      color: var(--fg);
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .flow-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      border: 1px solid var(--line);
+      background: var(--muted-bg);
+      color: var(--fg);
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .tag.brand {
+      background: var(--sec);
+      color: var(--brand);
+      border-color: rgba(37, 99, 235, .26);
+    }
+    .tag.warn {
+      background: rgba(217, 119, 6, .12);
+      color: var(--warn);
+      border-color: rgba(217, 119, 6, .32);
+    }
+    .tag.ok {
+      background: rgba(22, 163, 74, .12);
+      color: var(--ok);
+      border-color: rgba(22, 163, 74, .32);
+    }
+    .tag.danger {
+      background: rgba(220, 38, 38, .12);
+      color: var(--danger);
+      border-color: rgba(220, 38, 38, .32);
+    }
+    .arrow {
+      color: var(--muted-fg);
+      font-size: 10.5px;
+      font-weight: 700;
+    }
     .toast-banner {
-      position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%) translateY(12px);
-      background: #0f172a; color: #f8fafc; padding: 7px 13px; border-radius: 999px;
-      font-size: 11.5px; font-weight: 600; box-shadow: 0 8px 24px rgba(15,23,42,.24);
-      opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
-      max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: 12px;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, .24);
+      pointer-events: none;
+      max-width: calc(100vw - 16px);
+      white-space: normal;
+      text-align: center;
+      overflow-wrap: anywhere;
+      word-break: break-word;
       z-index: 99;
     }
-    .toast-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    @media (max-width: 420px) {
-      .header { padding: 10px 12px; }
-      .content { padding: 10px 12px 22px; }
-      .role-row { grid-template-columns: 62px 1fr; gap: 6px; }
+    .toast-banner.show {
+      display: block;
+    }
+    @media (max-width: 340px) {
+      .header { padding: 9px 10px; }
+      .content { padding: 9px 10px 18px; gap: 8px; }
+      .card { padding: 9px; }
+      details.details-card > summary { padding: 9px 10px; }
+      .details-body { padding: 0 9px 9px; }
+      .chip-btn { padding: 3px 7px; font-size: 11px; }
+    }
+    @media (max-width: 300px) {
+      .header { padding: 8px; }
+      .content { padding: 8px 8px 16px; gap: 7px; }
+      .card { padding: 8px; }
+      details.details-card > summary { padding: 8px; }
+      .details-body { padding: 0 8px 8px; }
+      .prompt-wrap { padding: 7px; }
+      .prompt-code { padding: 6px; font-size: 10.5px; }
+      .role-row { grid-template-columns: 46px minmax(0, 1fr); gap: 5px; padding: 5px 6px; }
     }
   </style>
 </head>
@@ -155,120 +931,241 @@
     <div class="header">
       <div class="brand-row">
         <div class="brand-title">🧩 多 Agent 协同助手</div>
-        <span class="ver">v0.1.1 · 只读总览</span>
+        <span class="ver">v0.1.2 · 随包 v0.6.0</span>
       </div>
-      <div class="brand-sub">项目资产全放本地 · 不依赖单一智能体 · 随时自由切换 · 仅 artifact:read</div>
+      <div class="brand-sub">本地 Markdown · 零智能体锁定 · 仅 artifact:read</div>
     </div>
 
     <div class="content">
-      <!-- 0. Design Philosophy -->
-      <div class="card philosophy">
-        <div class="sec-title">
-          <span>💡 核心设计理念：本地优先，零智能体锁定</span>
+      <!-- Card 1: Project Quickstart -->
+      <div class="card starter-card" id="starterCard">
+        <div class="card-head">
+          <div class="sec-title">🚀 项目起步</div>
         </div>
-        <div class="sec-desc" style="color:var(--fg);margin-top:5px;">
-          我们把项目的北极星、决策台账、任务卡与交接记录全部以<strong>纯 Markdown + 相对路径</strong>放在你自己的本地目录里——不依赖任何单一 AI 工具或云端记忆，Claude / Codex / Antigravity / Cursor / DeepSeek 随时无缝接棒、自由切换；哪怕卸载插件，本地项目骨架依然 100% 原样可用。
-        </div>
-        <div class="phil-tags">
-          <span class="chip ok">本地纯 Markdown</span>
-          <span class="chip brand">不绑死任何智能体</span>
-          <span class="chip brand">跨工具自由切换</span>
-        </div>
-      </div>
-
-      <!-- Step 0. Skill Readiness Self-Check & Repair (Collapsible) -->
-      <details class="card details-card step0-card" id="step0Details">
-        <summary>
-          <span class="summary-left">⚡ 第 0 步：技能就绪自检（Windows 敲 <code>/mu</code> 弹不出怎么办？）</span>
-          <span class="summary-right"><span class="chip warn">自检补装</span><span class="chev">▼</span></span>
-        </summary>
-        <div class="details-body">
-          <div class="sec-desc" style="margin-top:8px;color:var(--fg);">
-            <strong>10 秒验证</strong>：在聊天输入框敲 <code>/mu</code>，若弹出 <code>/multi-agent-project</code> 说明随包技能已就绪，直接跳到下方起步；若弹不出或提示找不到技能，复制下方补装指令发给主控一键自愈：
+        <div class="chip-section">
+          <div class="chip-row" role="group" aria-label="起步场景" id="starterChips">
+            <button type="button" class="chip-btn" data-starter="new" aria-pressed="true">新建项目</button>
+            <button type="button" class="chip-btn" data-starter="existing" aria-pressed="false">老项目接入</button>
+            <button type="button" class="chip-btn" data-starter="upgrade" aria-pressed="false">升级到 v0.6.0</button>
           </div>
-          <div class="prompt-list" id="step0Prompt"></div>
-          <div class="note-bar">
-            <strong>Windows 一行排查</strong>：若插件安装时软链接失败，请在「Windows 设置 → 系统 → 开发者选项」开启「开发人员模式」，或在 Mira 插件设置中勾选对应 Agent 托管后重试。
+          <div class="sub-toggle-row" role="group" aria-label="新建模式" id="newModeRow">
+            <span class="sub-label">方式：</span>
+            <button type="button" class="chip-btn pill" data-new-mode="blank" aria-pressed="true">空白目录</button>
+            <button type="button" class="chip-btn pill" data-new-mode="ref" aria-pressed="false">参考老项目</button>
           </div>
         </div>
-      </details>
-
-      <!-- 1. Universal Skeleton Quickstart Prompts (4 Self-Healing Groups) -->
-      <div class="card">
-        <div class="sec-title">
-          <span>🚀 通用骨架快速初始化（4 组自愈启动词）</span>
+        <div class="prompt-wrap">
+          <div class="prompt-top">
+            <span class="prompt-label" id="starterPromptLabel">空白目录新建骨架</span>
+            <span class="prompt-actions">
+              <button type="button" class="btn" id="copyStarterBtn">复制</button>
+              <button type="button" class="btn primary" id="fillStarterBtn">填入主控</button>
+            </span>
+          </div>
+          <div class="prompt-code" id="starterPromptCode"></div>
         </div>
-        <div class="sec-desc">复制后直接发给主控会话；每条均自带 <code>~/.mirasim/plugins/cache/</code> 本地实体与 <code>aduhappy/multi-agent-project-skill</code> 自愈兜底：</div>
-        <div class="prompt-list" id="skeletonPrompts"></div>
       </div>
 
-      <!-- 2. Optional Mira Auto-Dispatch & Cross-Family Review Setup Prompt -->
-      <div class="card highlight">
-        <div class="sec-title">
-          <span>🤖 进阶可选：一键配置 Mira 自动派发与跨家族复核</span>
+      <!-- Card 2: Reviewer Model & Source Selector -->
+      <div class="card reviewer-card" id="reviewerCard">
+        <div class="card-head">
+          <div class="sec-title">🎯 复核模型与来源</div>
+          <div class="mode-tabs hidden" id="reviewerModeTabs" role="group" aria-label="选配视图">
+            <button type="button" class="chip-btn pill" data-rmode="imported" aria-pressed="true">本机已导入</button>
+            <button type="button" class="chip-btn pill" data-rmode="preset" aria-pressed="false">通用预设</button>
+          </div>
         </div>
-        <div class="sec-desc">随包已内置 <code>references/mirasim.md</code> 与 <code>assets/mirasim/</code> 脚本；发给主控即可按本机环境无损配好，绝不覆盖现有助手与配置：</div>
-        <div class="prompt-list" id="miraSetupPrompt"></div>
-        <div class="note-bar">提示：执行与复核由主控统一按确认 <code>nonce</code> 派发并自动触发跨家族冷读复核，插件本身仅申请 <code>artifact:read</code> 只读权限。</div>
+
+        <!-- Step 1: Discover & Import Real Local Models (Zero Form Tags) -->
+        <div class="discover-bar" id="discoverBar">
+          <div class="discover-row">
+            <span class="discover-meta" id="discoverMeta">① 点「探测全部模型」发给主控 → ② 把返回的 JSON 粘进下方框内确认即可按家族勾选</span>
+          </div>
+          <div class="discover-row">
+            <span class="prompt-actions">
+              <button type="button" class="btn subtle" id="discoverAllBtn">🔍 探测全部模型</button>
+              <button type="button" class="btn primary hidden" id="importModelsBtn">📥 重新导入</button>
+              <button type="button" class="btn hidden" id="clearImportedBtn">清空</button>
+            </span>
+          </div>
+          <div class="paste-panel" id="importPastePanel">
+            <div class="paste-box" id="importPasteBox" contenteditable="true" role="textbox" aria-multiline="true" aria-label="粘贴模型探测结果" data-placeholder="把主控返回的模型 JSON 粘贴到这里（支持右键粘贴 / Ctrl+V），然后点「确认导入」…"></div>
+            <div class="discover-row">
+              <span class="prompt-actions">
+                <button type="button" class="btn primary" id="confirmImportBtn">确认导入</button>
+                <button type="button" class="btn subtle" id="readClipImportBtn">读取剪贴板</button>
+                <button type="button" class="btn hidden" id="cancelImportBtn">收起</button>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Imported Real Models Checklist Panel -->
+        <div class="hidden" id="importedPanel">
+          <div class="chip-section">
+            <div class="group-label">选择要浏览的来源（可多选，选后展开下方模型）</div>
+            <div class="chip-row" role="group" aria-label="多选要浏览的来源" id="importFilterChips">
+              <button type="button" class="chip-btn pill" data-ifilter="own" aria-pressed="false">自己账号</button>
+              <button type="button" class="chip-btn pill" data-ifilter="magpie" aria-pressed="false">Magpie</button>
+              <button type="button" class="chip-btn pill" data-ifilter="platform" aria-pressed="false">Mira 官方</button>
+              <button type="button" class="chip-btn pill" data-ifilter="enabled" aria-pressed="false">仅已启用</button>
+            </div>
+          </div>
+
+          <div class="empty-hint" id="importPickSourceHint" style="margin-top:6px;">点选上方来源（如「自己账号」+「Magpie」）即可展开对应模型列表；不点时保持精简视图。</div>
+
+          <div class="hidden" id="importBrowserArea">
+            <div class="chip-section">
+              <div class="group-label">按家族筛选</div>
+              <div class="chip-row" role="group" aria-label="筛选已导入家族" id="importFamilyChips"></div>
+            </div>
+
+            <div class="chip-section">
+              <div class="group-label" id="importListLabel">勾选可参与复核的模型（已启用的默认自动勾好）</div>
+              <div class="model-list" id="importedModelList"></div>
+            </div>
+          </div>
+
+          <div class="selected-pool" id="selectedPoolBox">
+            <div class="pool-head">
+              <span class="group-label" id="selectedPoolTitle">已选复核池（0 个 · 可拖动或按 ↑↓ 排顺位，#1 默认首选）</span>
+              <span class="prompt-actions">
+                <button type="button" class="btn subtle hidden" id="resetSelectionBtn">恢复现状</button>
+                <button type="button" class="btn hidden" id="clearSelectionBtn">清空已选</button>
+              </span>
+            </div>
+            <div class="pool-chips" id="selectedPoolChips"></div>
+          </div>
+
+          <div class="prompt-wrap">
+            <div class="prompt-top">
+              <span class="prompt-label" id="importedPromptLabel">请先勾选可参与复核的模型</span>
+              <span class="prompt-actions">
+                <button type="button" class="btn" id="copyImportedBtn">复制</button>
+                <button type="button" class="btn primary" id="fillImportedBtn">填入主控</button>
+              </span>
+            </div>
+            <div class="prompt-code" id="importedPromptCode"></div>
+          </div>
+        </div>
+
+        <!-- Generic 3-Source Preset Panel -->
+        <div id="presetPanel">
+        <div class="chip-section">
+          <div class="group-label">来源</div>
+          <div class="chip-row" role="group" aria-label="复核模型来源" id="sourceChips">
+            <button type="button" class="chip-btn" data-source="platform" aria-pressed="true">Mira 官方额度</button>
+            <button type="button" class="chip-btn" data-source="own" aria-pressed="false">自己账号额度</button>
+            <button type="button" class="chip-btn" data-source="magpie" aria-pressed="false">Magpie 模型</button>
+          </div>
+        </div>
+
+        <div class="chip-section">
+          <div class="group-label">用途</div>
+          <div class="chip-row" role="group" aria-label="复核配置用途" id="purposeChips">
+            <button type="button" class="chip-btn" data-purpose="discover" aria-pressed="true">探测可用模型</button>
+            <button type="button" class="chip-btn" data-purpose="primary" aria-pressed="false">设为主复核</button>
+            <button type="button" class="chip-btn" data-purpose="fallback" aria-pressed="false">加备用模型</button>
+          </div>
+        </div>
+
+        <div class="chip-section">
+          <div class="group-label">异家族预设</div>
+          <div class="chip-row" role="group" aria-label="异家族预设" id="familyChips">
+            <button type="button" class="chip-btn" data-family="OpenAI" aria-pressed="true">OpenAI</button>
+            <button type="button" class="chip-btn" data-family="GLM" aria-pressed="false">GLM</button>
+            <button type="button" class="chip-btn" data-family="Anthropic" aria-pressed="false">Anthropic</button>
+            <button type="button" class="chip-btn" data-family="DeepSeek" aria-pressed="false">DeepSeek</button>
+            <button type="button" class="chip-btn" data-family="MiniMax" aria-pressed="false">MiniMax</button>
+            <button type="button" class="chip-btn" data-family="custom" aria-pressed="false">自定义家族</button>
+          </div>
+        </div>
+
+        <div class="prompt-wrap">
+          <div class="prompt-top">
+            <span class="prompt-label" id="reviewerPromptLabel">生成配置指令</span>
+            <span class="prompt-actions">
+              <button type="button" class="btn" id="copyReviewerBtn">复制</button>
+              <button type="button" class="btn primary" id="fillReviewerBtn">填入主控</button>
+            </span>
+          </div>
+          <div class="prompt-code" id="reviewerPromptCode"></div>
+        </div>
+        <div class="custom-hint hidden" id="customFamilyHint">自定义家族须带 <code>--add-family &lt;名&gt; --aliases &lt;别名&gt;</code>，完成后可用 <code>--sync-handoff-config</code> 同步工作区。</div>
+        </div>
+
+        <div class="card-foot">
+          <span class="foot-hint">未部署 <code>~/.mirasim/tools/</code>？</span>
+          <button type="button" class="btn subtle" id="copyToolchainBtn">首次配工具链</button>
+        </div>
       </div>
 
-      <!-- 3. Daily High-Frequency Prompts (Default Collapsed) -->
-      <details class="card details-card daily-card" id="dailyDetails">
+      <!-- Drawer 1: 3 Daily Prompts (Default Collapsed) -->
+      <details class="card details-card" id="dailyDetails">
         <summary>
-          <span class="summary-left">💬 日常高频协同口令（骨架建好后怎么用）</span>
-          <span class="summary-right"><span class="chip brand">4 句常用</span><span class="chev">▼</span></span>
+          <span class="summary-left">💬 日常 3 句</span>
+          <span class="summary-right"><span class="tag brand">高频口令</span><span class="chev">▼</span></span>
         </summary>
         <div class="details-body">
-          <div class="sec-desc" style="margin-top:8px;">骨架初始化完成后，日常推进、复核与换窗接班直接复制对应口令发给主控即可：</div>
           <div class="prompt-list" id="dailyPrompts"></div>
         </div>
       </details>
 
-      <!-- 4. Role Matrix & Status Flow Quick Reference -->
-      <div class="card">
-        <div class="sec-title">
-          <span>🧭 角色分工与状态流转速查</span>
-        </div>
-        <div class="role-list">
-          <div class="role-row">
-            <span class="role-tag">人</span>
-            <div class="role-desc">拍板目标与边界（Grill 逐题对齐）、确认派发 <code>nonce</code>、终审验收与对外发布。</div>
-          </div>
-          <div class="role-row">
-            <span class="role-tag">主控</span>
-            <div class="role-desc">建卡锁 <code>🔒</code>、确认后统一开窗派发执行方、触发异家族复核、三查收口并同步 <code>AGENTS.md</code>。</div>
-          </div>
-          <div class="role-row">
-            <span class="role-tag">执行方</span>
-            <div class="role-desc">独立窗口按卡推进、严守 <code>🔒</code>、脚本重开交付物核验、回写进度与 <code>STATUS.md</code>、置 <code>🟡待复核</code>。</div>
-          </div>
-          <div class="role-row">
-            <span class="role-tag">复核方</span>
-            <div class="role-desc">异家族零上下文冷读成品再对照卡面、独立重算关键指标、出两节式报告并写 <code>PASS</code> / <code>NEEDS_FIX</code>。</div>
-          </div>
-        </div>
+      <!-- Drawer 2: /mu Self-Check & Quick Reference (Default Collapsed) -->
+      <details class="card details-card" id="selfCheckDetails">
+        <summary>
+          <span class="summary-left">⚡ /mu 自检与速查</span>
+          <span class="summary-right"><span class="tag warn">排障 · 角色</span><span class="chev">▼</span></span>
+        </summary>
+        <div class="details-body">
+          <div class="sec-desc">聊天框敲 <code>/mu</code> 弹不出 <code>/multi-agent-project</code> 时，复制下方指令让主控自愈补装：</div>
+          <div class="prompt-list" id="selfCheckPrompt"></div>
+          <div class="note-bar">Windows 若软链接失败：开启「设置 → 系统 → 开发者选项 → 开发人员模式」，并在 Mira 插件页勾选托管后重试。</div>
 
-        <div class="flow-wrap">
-          <div class="sec-title"><span>📌 任务卡主线状态流转</span></div>
-          <div class="flow-row">
-            <span class="chip brand">⬜可派</span>
-            <span class="arrow">→</span>
-            <span class="chip brand">⏳执行中</span>
-            <span class="arrow">→</span>
-            <span class="chip warn">🟡待复核</span>
-            <span class="arrow">→</span>
-            <span class="chip brand">🔵待收口</span>
-            <span class="arrow">→</span>
-            <span class="chip ok">✅已收口</span>
+          <div class="sub-block">
+            <div class="sec-title">🧭 四角色分工</div>
+            <div class="role-list">
+              <div class="role-row">
+                <span class="role-tag">人</span>
+                <div class="role-desc">拍板边界（Grill）、确认派发 <code>nonce</code>、终审验收。</div>
+              </div>
+              <div class="role-row">
+                <span class="role-tag">主控</span>
+                <div class="role-desc">建卡锁 <code>🔒</code>、确认后派发、触发异家族复核、三检收口与清子窗。</div>
+              </div>
+              <div class="role-row">
+                <span class="role-tag">执行方</span>
+                <div class="role-desc">新窗按卡推进、重开核验成品、回写进度与 <code>STATUS.md</code>、置 <code>🟡待复核</code>。</div>
+              </div>
+              <div class="role-row">
+                <span class="role-tag">复核方</span>
+                <div class="role-desc">异家族零上下文冷读成品与卡面、独立复算、判 <code>PASS</code> / <code>NEEDS_FIX</code>。</div>
+              </div>
+            </div>
           </div>
-          <div class="flow-row" style="margin-top:7px;">
-            <span class="chip danger">⛔退回（返修）</span>
-            <span class="chip warn">🟠待裁定</span>
-            <span class="chip">⏸️暂缓</span>
-            <span class="chip">🗄️作废</span>
+
+          <div class="sub-block">
+            <div class="sec-title">📌 状态流转</div>
+            <div class="flow-row">
+              <span class="tag brand">⬜可派</span>
+              <span class="arrow">→</span>
+              <span class="tag brand">⏳执行中</span>
+              <span class="arrow">→</span>
+              <span class="tag warn">🟡待复核</span>
+              <span class="arrow">→</span>
+              <span class="tag brand">🔵待收口</span>
+              <span class="arrow">→</span>
+              <span class="tag ok">✅已收口</span>
+            </div>
+            <div class="flow-row">
+              <span class="tag danger">⛔退回</span>
+              <span class="tag warn">🟠待裁定</span>
+              <span class="tag">⏸️暂缓</span>
+              <span class="tag">🗄️作废</span>
+            </div>
           </div>
         </div>
-      </div>
+      </details>
     </div>
   </div>
   <div class="toast-banner" id="toastBanner" role="status" aria-live="polite"></div>
@@ -289,7 +1186,7 @@
         if (toastTimer) clearTimeout(toastTimer);
         toastTimer = setTimeout(function () {
           toastEl.classList.remove('show');
-        }, 2200);
+        }, 2000);
       }
 
       function fallbackCopy(txt, label) {
@@ -300,31 +1197,310 @@
         ta.style.opacity = '0';
         ta.style.pointerEvents = 'none';
         document.body.appendChild(ta);
-        ta.select();
+        var ok = false;
         try {
-          document.execCommand('copy');
-          toast('已复制：' + label);
+          ta.select();
+          ok = Boolean(document.execCommand('copy'));
         } catch (e) {
+          ok = false;
+        } finally {
+          if (ta.parentNode) ta.parentNode.removeChild(ta);
+        }
+        if (ok) {
+          toast('已复制：' + label);
+        } else {
           toast('复制失败，请手动选中复制');
         }
-        document.body.removeChild(ta);
       }
 
-      function copyText(txt, label) {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () {
-            toast('已复制：' + label);
-          }).catch(function () {
+      function copyText(txt, label, prefix) {
+        var okPrefix = prefix || '已复制：';
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          try {
+            Promise.resolve(navigator.clipboard.writeText(txt)).then(function () {
+              toast(okPrefix + label);
+            }).catch(function () {
+              fallbackCopy(txt, label);
+            });
+          } catch (e) {
             fallbackCopy(txt, label);
-          });
+          }
         } else {
           fallbackCopy(txt, label);
         }
       }
 
+      function hasFillComposer() {
+        return typeof window.space !== 'undefined' &&
+          window.space &&
+          window.space.ui &&
+          typeof window.space.ui.fillComposer === 'function';
+      }
+
+      function isFillExplicitFailure(res) {
+        if (res === false || res === null) return true;
+        if (res && typeof res === 'object' && res.ok === false) return true;
+        return false;
+      }
+
+      function fillComposerOrCopy(txt, label) {
+        if (!hasFillComposer()) {
+          copyText(txt, label, '当前环境不支持直填，已复制：');
+          return;
+        }
+        var onOk = function (res) {
+          if (res === true || (res && typeof res === 'object' && res.ok === true)) {
+            toast('已填入主控输入框（按回车发送）：' + label);
+          } else {
+            toast('已提交至主控输入框（如未显示可点复制）：' + label);
+          }
+        };
+        var onFallback = function () {
+          copyText(txt, label, '未检测到活跃输入框，已复制：');
+        };
+        var tryObjectForm = function () {
+          try {
+            Promise.resolve(window.space.ui.fillComposer({ text: txt })).then(function (res2) {
+              if (isFillExplicitFailure(res2)) {
+                onFallback();
+                return;
+              }
+              onOk(res2);
+            }).catch(onFallback);
+          } catch (e2) {
+            onFallback();
+          }
+        };
+        try {
+          Promise.resolve(window.space.ui.fillComposer(txt)).then(function (res) {
+            if (isFillExplicitFailure(res)) {
+              tryObjectForm();
+              return;
+            }
+            onOk(res);
+          }).catch(tryObjectForm);
+        } catch (e1) {
+          tryObjectForm();
+        }
+      }
+
+      function setGroupPressed(container, attr, value) {
+        var btns = container.querySelectorAll('button[' + attr + ']');
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].setAttribute('aria-pressed', btns[i].getAttribute(attr) === value ? 'true' : 'false');
+        }
+      }
+
+      // ---- Card 1: Starter state ----
+      var starterState = { mode: 'new', newMode: 'blank' };
+      var STARTER_MAP = {
+        'new:blank': {
+          label: '空白目录 · 新建骨架',
+          cmd: '/multi-agent-project 帮我为当前空白目录初始化跨 Agent 协同骨架，先按 Grill 逐题对齐目标与边界再生成。'
+        },
+        'new:ref': {
+          label: '参考老项目 · 新建骨架',
+          cmd: '/multi-agent-project 请只读参考【填老项目路径】的结构与口径，按 Grill 逐题对齐后在当前空白目录新建协同骨架。'
+        },
+        'existing': {
+          label: '老项目 · 无损补齐',
+          cmd: '/multi-agent-project 诊断当前老项目的协同文档缺项，先给最小增量补齐清单待我确认再无损补齐。'
+        },
+        'upgrade': {
+          label: '旧骨架 · 升级到 v0.6.0',
+          cmd: '/multi-agent-project 帮我把当前项目协同骨架升级到最新版，先预览差异确认后再无损升级。'
+        }
+      };
+
+      var starterChips = document.getElementById('starterChips');
+      var newModeRow = document.getElementById('newModeRow');
+      var starterLabelEl = document.getElementById('starterPromptLabel');
+      var starterCodeEl = document.getElementById('starterPromptCode');
+      var copyStarterBtn = document.getElementById('copyStarterBtn');
+      var fillStarterBtn = document.getElementById('fillStarterBtn');
+
+      function currentStarterEntry() {
+        if (starterState.mode === 'new') {
+          return STARTER_MAP['new:' + starterState.newMode] || STARTER_MAP['new:blank'];
+        }
+        return STARTER_MAP[starterState.mode] || STARTER_MAP['new:blank'];
+      }
+
+      function renderStarter() {
+        setGroupPressed(starterChips, 'data-starter', starterState.mode);
+        setGroupPressed(newModeRow, 'data-new-mode', starterState.newMode);
+        if (starterState.mode === 'new') {
+          newModeRow.classList.remove('hidden');
+        } else {
+          newModeRow.classList.add('hidden');
+        }
+        var item = currentStarterEntry();
+        starterLabelEl.textContent = item.label;
+        starterCodeEl.textContent = item.cmd;
+      }
+
+      starterChips.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-starter]');
+        if (!btn) return;
+        starterState.mode = btn.getAttribute('data-starter');
+        renderStarter();
+      });
+
+      newModeRow.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-new-mode]');
+        if (!btn) return;
+        starterState.newMode = btn.getAttribute('data-new-mode');
+        renderStarter();
+      });
+
+      copyStarterBtn.addEventListener('click', function () {
+        var item = currentStarterEntry();
+        copyText(item.cmd, item.label);
+      });
+
+      fillStarterBtn.addEventListener('click', function () {
+        var item = currentStarterEntry();
+        fillComposerOrCopy(item.cmd, item.label);
+      });
+
+      // ---- Card 2: Reviewer Model & Source Selector ----
+      var reviewerState = {
+        source: 'platform',
+        purpose: 'discover',
+        family: 'OpenAI'
+      };
+
+      var SOURCE_LABELS = {
+        platform: 'Mira 官方额度',
+        own: '自己账号额度',
+        magpie: 'Magpie 模型'
+      };
+      var PURPOSE_LABELS = {
+        discover: '探测可用模型',
+        primary: '设为主复核',
+        fallback: '加备用模型'
+      };
+
+      function buildReviewerPrompt(source, purpose, family) {
+        var isCustom = family === 'custom';
+        var routeFlag = source === 'platform' ? '--route platform' : (source === 'own' ? '--route own' : '');
+
+        if (purpose === 'discover') {
+          if (source === 'magpie') {
+            if (isCustom) {
+              return '先--discover-models探测，核实Magpie(profile:magpie~)后--add-family --aliases注册自定义家族并同步。';
+            }
+            return '先跑 --discover-models 探测，再查 magpie-catalog.json 核实 ' + family + '(profile:magpie~)。';
+          }
+          if (isCustom) {
+            if (source === 'platform') {
+              return '先--discover-models探测，核实Mira(--route platform)后--add-family --aliases注册自定义家族并同步。';
+            }
+            return '先--discover-models探测，核实自己账号(--route own)后--add-family --aliases注册自定义家族并同步。';
+          }
+          if (source === 'platform') {
+            return '先跑manage_reviewers.py --discover-models探测，再核实Mira官方(--route platform)的' + family + '。';
+          }
+          return '先跑manage_reviewers.py --discover-models探测，再核实自己账号(--route own)可用的' + family + '。';
+        }
+
+        if (purpose === 'primary') {
+          if (source === 'magpie') {
+            if (isCustom) {
+              return '先--add-family --aliases注册自定义家族，再--add-reviewer绑定profile:magpie~设默认优先或卡头指定并同步。';
+            }
+            return '用manage_reviewers.py --add-reviewer绑定profile:magpie~新增' + family + '，并设默认优先或卡头指定。';
+          }
+          if (isCustom) {
+            return '先--add-family --aliases注册自定义家族，再--add-reviewer ' + routeFlag + '设默认优先或卡头指定并同步配置。';
+          }
+          if (source === 'platform') {
+            return '用manage_reviewers.py --add-reviewer --route platform新增' + family + '助手，并设默认优先或卡头指定。';
+          }
+          return '用manage_reviewers.py --add-reviewer --route own新增自己账号' + family + '助手，并设默认优先或卡头指定。';
+        }
+
+        // purpose === 'fallback'
+        if (source === 'magpie') {
+          if (isCustom) {
+            return '用--add-family --aliases确认自定义家族，再--add-fallback追加profile:magpie~作限流备用并同步配置。';
+          }
+          return '用manage_reviewers.py --add-fallback为' + family + '助手追加Magpie(profile:magpie~)作限流备用。';
+        }
+        if (isCustom) {
+          return '用--add-family --aliases确认自定义家族，再--add-fallback ' + routeFlag + '加限流备用并同步配置。';
+        }
+        if (source === 'platform') {
+          return '用manage_reviewers.py --add-fallback --route platform为' + family + '助手加Mira官方限流备用。';
+        }
+        return '用manage_reviewers.py --add-fallback --route own为' + family + '助手追加自己账号限流备用。';
+      }
+
+      var sourceChips = document.getElementById('sourceChips');
+      var purposeChips = document.getElementById('purposeChips');
+      var familyChips = document.getElementById('familyChips');
+      var reviewerLabelEl = document.getElementById('reviewerPromptLabel');
+      var reviewerCodeEl = document.getElementById('reviewerPromptCode');
+      var customFamilyHintEl = document.getElementById('customFamilyHint');
+      var copyReviewerBtn = document.getElementById('copyReviewerBtn');
+      var fillReviewerBtn = document.getElementById('fillReviewerBtn');
+      var copyToolchainBtn = document.getElementById('copyToolchainBtn');
+
+      var TOOLCHAIN_INIT_CMD = '按references/mirasim.md部署到~/.mirasim/tools/（不覆盖配置），跑--discover-models与--dry-run。';
+
+      function renderReviewer() {
+        setGroupPressed(sourceChips, 'data-source', reviewerState.source);
+        setGroupPressed(purposeChips, 'data-purpose', reviewerState.purpose);
+        setGroupPressed(familyChips, 'data-family', reviewerState.family);
+        var famText = reviewerState.family === 'custom' ? '自定义家族' : reviewerState.family;
+        reviewerLabelEl.textContent = SOURCE_LABELS[reviewerState.source] + ' · ' + PURPOSE_LABELS[reviewerState.purpose] + ' · ' + famText;
+        reviewerCodeEl.textContent = buildReviewerPrompt(reviewerState.source, reviewerState.purpose, reviewerState.family);
+        if (customFamilyHintEl) {
+          if (reviewerState.family === 'custom') {
+            customFamilyHintEl.classList.remove('hidden');
+          } else {
+            customFamilyHintEl.classList.add('hidden');
+          }
+        }
+      }
+
+      sourceChips.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-source]');
+        if (!btn) return;
+        reviewerState.source = btn.getAttribute('data-source');
+        renderReviewer();
+      });
+
+      purposeChips.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-purpose]');
+        if (!btn) return;
+        reviewerState.purpose = btn.getAttribute('data-purpose');
+        renderReviewer();
+      });
+
+      familyChips.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-family]');
+        if (!btn) return;
+        reviewerState.family = btn.getAttribute('data-family');
+        renderReviewer();
+      });
+
+      copyReviewerBtn.addEventListener('click', function () {
+        copyText(reviewerCodeEl.textContent, reviewerLabelEl.textContent);
+      });
+
+      fillReviewerBtn.addEventListener('click', function () {
+        fillComposerOrCopy(reviewerCodeEl.textContent, reviewerLabelEl.textContent);
+      });
+
+      copyToolchainBtn.addEventListener('click', function () {
+        fillComposerOrCopy(TOOLCHAIN_INIT_CMD, '首次配置工具链');
+      });
+
+      // ---- Drawer 1 & Drawer 2 static prompt cards ----
       function renderPromptCard(container, item, btnVariant) {
         var box = document.createElement('div');
-        box.className = 'prompt-item';
+        box.className = 'prompt-wrap';
         if (item.id) box.setAttribute('data-prompt-id', item.id);
 
         var top = document.createElement('div');
@@ -332,16 +1508,31 @@
         var lbl = document.createElement('span');
         lbl.className = 'prompt-label';
         lbl.textContent = item.label;
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = btnVariant === 'primary' ? 'btn primary' : (btnVariant === 'warn' ? 'btn warn-btn' : 'btn');
-        btn.textContent = item.btnText || (btnVariant === 'primary' ? '一键复制引导词' : '复制');
-        if (item.id) btn.setAttribute('data-copy-id', item.id);
-        btn.addEventListener('click', function () {
+        var actions = document.createElement('span');
+        actions.className = 'prompt-actions';
+
+        var copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn';
+        copyBtn.textContent = '复制';
+        if (item.id) copyBtn.setAttribute('data-copy-id', item.id);
+        copyBtn.addEventListener('click', function () {
           copyText(item.cmd, item.label);
         });
+
+        var fillBtn = document.createElement('button');
+        fillBtn.type = 'button';
+        fillBtn.className = btnVariant === 'warn' ? 'btn warn-btn' : 'btn primary';
+        fillBtn.textContent = item.fillBtnText || '填入主控';
+        if (item.id) fillBtn.setAttribute('data-fill-id', item.id);
+        fillBtn.addEventListener('click', function () {
+          fillComposerOrCopy(item.cmd, item.label);
+        });
+
+        actions.appendChild(copyBtn);
+        actions.appendChild(fillBtn);
         top.appendChild(lbl);
-        top.appendChild(btn);
+        top.appendChild(actions);
 
         var code = document.createElement('div');
         code.className = 'prompt-code';
@@ -352,90 +1543,1920 @@
         container.appendChild(box);
       }
 
-      var SELF_HEAL_FALLBACK = '（如 /multi-agent-project 未触发，请先读取 ~/.mirasim/plugins/cache/mira/aduhappy.multi-agent-project-plugin/ 对应版本下的 skills/multi-agent-project/SKILL.md；若仍未找到，请从 GitHub 仓库 aduhappy/multi-agent-project-skill 获取技能规范后再执行）';
-
-      var STEP0_PROMPT = {
-        id: 'step0-repair',
-        label: '补装 / 自愈 /multi-agent-project 技能',
-        btnText: '一键复制补装指令',
-        cmd: '请帮我自检并补装 multi-agent-project 技能：1）优先检查本机插件缓存 ~/.mirasim/plugins/cache/mira/aduhappy.multi-agent-project-plugin/ 对应版本下的 skills/multi-agent-project/ 实体目录，将其完整复制到当前 Agent 的技能目录（如 ~/.agents/skills/multi-agent-project 或 ~/.claude/skills/multi-agent-project）；2）若本机缓存未找到，请从 GitHub 仓库 aduhappy/multi-agent-project-skill 拉取安装；3）完成后核对 SKILL.md 与 scripts/ 就绪并回报，绝不改动我的业务文件。'
-      };
-
-      var SKELETON_PROMPTS = [
-        {
-          id: 'skel-new-blank',
-          label: '① 空白目录 · Grill 逐题对齐建骨架',
-          cmd: '/multi-agent-project 帮我为当前空白工作区初始化跨 Agent 协同文档骨架：先按 Grill 逐题对齐协议一次一题拍板目标、边界与复核口径，再生成 AGENTS.md、STATUS.md、文档/协作规矩.md、任务卡模板与零依赖检查脚本。' + SELF_HEAL_FALLBACK
-        },
-        {
-          id: 'skel-new-from-old',
-          label: '② 空白目录 · 引用老项目路径起新项目',
-          cmd: '/multi-agent-project 我想在当前空白目录新建一个独立项目，并只读参考一个老项目的结构与口径（老项目路径：【填老项目绝对路径，仅只读参考绝不修改】）：请先只读调研该老项目关键文档，再按 Grill 逐题对齐协议一次一题确认新项目目标与复用边界，在当前目录生成全新 AGENTS.md、STATUS.md、文档/协作规矩.md 与任务卡骨架。' + SELF_HEAL_FALLBACK
-        },
-        {
-          id: 'skel-old-fill',
-          label: '③ 老项目 · 无损诊断与最小补齐',
-          cmd: '/multi-agent-project 诊断当前老项目的协同文档缺项，先给出最小增量补齐清单待我确认后再动手，绝不覆盖已有有效内容。' + SELF_HEAL_FALLBACK
-        },
-        {
-          id: 'skel-upgrade-preview',
-          label: '④ 旧骨架 · upgrade.py 预览升级',
-          cmd: '/multi-agent-project 请先运行 upgrade.py 预览当前项目协同骨架、脚本与协作规矩的升级差异（只预览不写盘），确认后再执行无损升级。' + SELF_HEAL_FALLBACK
-        }
-      ];
-
-      var MIRA_SETUP_PROMPT = {
-        id: 'mira-setup',
-        label: '一键让主控配置 Mira 派发与跨家族复核脚本',
-        btnText: '一键复制引导词',
-        cmd: '请按 /multi-agent-project 技能内置的 references/mirasim.md 与 assets/mirasim/（如 /multi-agent-project 未触发，请先读取 ~/.mirasim/plugins/cache/mira/aduhappy.multi-agent-project-plugin/ 对应版本下的 skills/multi-agent-project/，仍未找到则从 GitHub 仓库 aduhappy/multi-agent-project-skill 获取），帮我在本机 Mira 环境无损配置主控原子派发（dispatch_executor.py）与三轨跨家族独立复核（trigger_review.py）：1）复制脚本到 ~/.mirasim/tools/；2）只读探测本机现有助手与可用模型（绝不覆盖或重复创建现有助手）；3）引导我按异家族原则配好 ~/.mirasim/review-assistants.json；4）跑一次预演 --dry-run（仅校验并写入本地确认状态，绝不实际开窗派发）验证通过后回报结果。'
-      };
-
       var DAILY_PROMPTS = [
         {
-          id: 'daily-next-card',
-          label: '① 拆下一张卡并预演派发',
-          cmd: '请读取 AGENTS.md、STATUS.md 与文档/任务卡_README.md，帮我拆解下一张可派任务卡（锁死 🔒 判据、输入与闸门），完成后跑一次预演 --dry-run 输出派发摘要与确认 nonce 待我拍板，绝不静默开窗。'
+          id: 'daily-dispatch',
+          label: '① 拆卡并预演派发',
+          cmd: '读 AGENTS.md、STATUS.md 拆下张任务卡，跑 dispatch_executor.py --dry-run 输出摘要与 nonce 待确认。'
         },
         {
-          id: 'daily-trigger-review',
-          label: '② 触发跨家族复核（或导出外部复核词）',
-          cmd: '请核对当前处于 🟡待复核 的任务卡是否已通过执行方交接自检：若本机已配置 trigger_review.py 则按跨家族互斥规则触发独立冷读复核；若未配置脚本则直接导出该卡「独立复核提示词」，方便我复制到异家族模型窗口冷读复核。'
+          id: 'daily-review',
+          label: '② 触发跨家族复核',
+          cmd: '核对 🟡待复核 任务卡自检通过后触发跨家族冷读复核（遇限流切 --fallback-source，未配脚本则导出独立复核词）。'
         },
         {
-          id: 'daily-flush-before-new-win',
-          label: '③ 全量落盘，准备开新窗',
-          cmd: '本轮即将收尾，请把最新结论、产物路径与未完成事项全量落盘到对应任务卡进度表与 STATUS.md 四节交接段，运行 sync_board.py 与 check_handoff.py 自检全绿后告诉我，确认无遗漏再安全开新窗。'
-        },
-        {
-          id: 'daily-new-win-resume',
-          label: '④ 新窗读档接班',
-          cmd: '请先读取项目根 AGENTS.md、STATUS.md 最近交接段与文档/协作规矩.md，核对当前阶段、§3.5 决策登记表与阻塞项，向我汇报 3 行现状摘要与下一步建议后再动手。'
+          id: 'daily-close',
+          label: '③ 收口清子窗与归档',
+          cmd: '卡面三检收口后，先用 manage_sessions.py 预演清理该卡派生子窗，并按需归档旧任务卡与交接日志后同步看板。'
         }
       ];
 
-      renderPromptCard(document.getElementById('step0Prompt'), STEP0_PROMPT, 'warn');
-
-      var skWrap = document.getElementById('skeletonPrompts');
-      SKELETON_PROMPTS.forEach(function (item) {
-        renderPromptCard(skWrap, item, 'default');
-      });
-
-      renderPromptCard(document.getElementById('miraSetupPrompt'), MIRA_SETUP_PROMPT, 'primary');
+      var SELF_CHECK_PROMPT = {
+        id: 'selfcheck-repair',
+        label: '自愈补装 /multi-agent-project',
+        fillBtnText: '填入补装词',
+        cmd: '请自检并补装 /multi-agent-project 技能：优先从 ~/.mirasim/plugins/cache/mira/aduhappy.multi-agent-project-plugin/ 对应版本的 skills/multi-agent-project/ 复制到当前 Agent 技能目录，未找到则从 aduhappy/multi-agent-project-skill 拉取，绝不改动业务文件。'
+      };
 
       var dailyWrap = document.getElementById('dailyPrompts');
-      DAILY_PROMPTS.forEach(function (item) {
-        renderPromptCard(dailyWrap, item, 'default');
-      });
-
-      var qp = new URLSearchParams(window.location.search);
-      var openParam = qp.get('open') || '';
-      if (openParam === 'step0' || openParam === 'all') {
-        document.getElementById('step0Details').setAttribute('open', '');
+      for (var i = 0; i < DAILY_PROMPTS.length; i++) {
+        renderPromptCard(dailyWrap, DAILY_PROMPTS[i], 'default');
       }
+      renderPromptCard(document.getElementById('selfCheckPrompt'), SELF_CHECK_PROMPT, 'warn');
+
+      // ---- Query params for E2E & screenshot rendering ----
+      var qp = new URLSearchParams(window.location.search);
+      var openParam = (qp.get('open') || '').toLowerCase();
       if (openParam === 'daily' || openParam === 'all') {
         document.getElementById('dailyDetails').setAttribute('open', '');
       }
+      if (openParam === 'selfcheck' || openParam === 'step0' || openParam === 'all') {
+        document.getElementById('selfCheckDetails').setAttribute('open', '');
+      }
+
+      var qStarter = (qp.get('starter') || '').toLowerCase();
+      if (qStarter === 'new' || qStarter === 'existing' || qStarter === 'upgrade') {
+        starterState.mode = qStarter;
+      }
+      var qNewMode = (qp.get('newmode') || '').toLowerCase();
+      if (qNewMode === 'blank' || qNewMode === 'ref') {
+        starterState.newMode = qNewMode;
+      }
+
+      var qSource = (qp.get('source') || '').toLowerCase();
+      if (qSource === 'platform' || qSource === 'own' || qSource === 'magpie') {
+        reviewerState.source = qSource;
+      }
+      var qPurpose = (qp.get('purpose') || '').toLowerCase();
+      if (qPurpose === 'discover' || qPurpose === 'primary' || qPurpose === 'fallback') {
+        reviewerState.purpose = qPurpose;
+      }
+      var qFamily = qp.get('family') || '';
+      var VALID_FAMILIES = {
+        openai: 'OpenAI',
+        glm: 'GLM',
+        anthropic: 'Anthropic',
+        deepseek: 'DeepSeek',
+        minimax: 'MiniMax',
+        custom: 'custom'
+      };
+      if (VALID_FAMILIES[qFamily.toLowerCase()]) {
+        reviewerState.family = VALID_FAMILIES[qFamily.toLowerCase()];
+      }
+
+      renderStarter();
+      renderReviewer();
+
+      // ---- Local Model Discovery Import & Multi-Select Checklist ----
+      var STORAGE_KEY = 'mira_discovered_models_v2';
+      var DISCOVER_ALL_CMD = '用manage_reviewers.py --discover-models和--list探测全部可用模型与已启用复核助手，输出紧凑JSON给我导入勾选。';
+
+      function newDict() {
+        return Object.create(null);
+      }
+
+      var importState = {
+        viewMode: 'preset',
+        models: [],
+        selected: newDict(),
+        selectedOrder: [],
+        initialEnabled: newDict(),
+        initialOrder: [],
+        activeSources: newDict(),
+        familyFilter: 'all',
+        defaultOrderCode: [],
+        defaultOrderProse: [],
+        rev: 0
+      };
+      var dragSourceKey = '';
+      var mutationEpoch = 0;
+      var clipReadEpoch = 0;
+
+      var reviewerModeTabs = document.getElementById('reviewerModeTabs');
+      var discoverMetaEl = document.getElementById('discoverMeta');
+      var discoverAllBtn = document.getElementById('discoverAllBtn');
+      var importModelsBtn = document.getElementById('importModelsBtn');
+      var clearImportedBtn = document.getElementById('clearImportedBtn');
+      var importPastePanel = document.getElementById('importPastePanel');
+      var importPasteBox = document.getElementById('importPasteBox');
+      var confirmImportBtn = document.getElementById('confirmImportBtn');
+      var readClipImportBtn = document.getElementById('readClipImportBtn');
+      var cancelImportBtn = document.getElementById('cancelImportBtn');
+      var importedPanel = document.getElementById('importedPanel');
+      var presetPanel = document.getElementById('presetPanel');
+      var importFilterChips = document.getElementById('importFilterChips');
+      var importPickSourceHint = document.getElementById('importPickSourceHint');
+      var importBrowserArea = document.getElementById('importBrowserArea');
+      var importFamilyChips = document.getElementById('importFamilyChips');
+      var importListLabel = document.getElementById('importListLabel');
+      var importedModelList = document.getElementById('importedModelList');
+      var selectedPoolTitle = document.getElementById('selectedPoolTitle');
+      var selectedPoolChips = document.getElementById('selectedPoolChips');
+      var resetSelectionBtn = document.getElementById('resetSelectionBtn');
+      var clearSelectionBtn = document.getElementById('clearSelectionBtn');
+      var importedPromptLabel = document.getElementById('importedPromptLabel');
+      var importedPromptCode = document.getElementById('importedPromptCode');
+      var copyImportedBtn = document.getElementById('copyImportedBtn');
+      var fillImportedBtn = document.getElementById('fillImportedBtn');
+
+      var CTRL_CHAR_RE = /[\x00-\x1f\x7f-\x9f\u0085\u2028\u2029]/;
+      var CANONICAL_FAMILIES = [
+        'Google', 'Anthropic', 'OpenAI', 'Cognition', 'DeepSeek', 'GLM',
+        'Moonshot', 'Alibaba', 'xAI', 'MiniMax', 'Xiaomi', 'Mistral', 'Meta', 'Cohere'
+      ];
+      var CANONICAL_FAMILY_MAP = newDict();
+      for (var cfi = 0; cfi < CANONICAL_FAMILIES.length; cfi++) {
+        CANONICAL_FAMILY_MAP[CANONICAL_FAMILIES[cfi].toLowerCase()] = CANONICAL_FAMILIES[cfi];
+      }
+      var FAMILY_PATTERNS = [
+        ['DeepSeek', /(?:deepseek|深度求索)/i],
+        ['Anthropic', /(?:anthropic|claude|\bopus\b|\bsonnet\b|\bhaiku\b|\bfable\b)/i],
+        ['Google', /(?:google|deepmind|gemini|gemma|\bpalm\b|\borchestrator\b)/i],
+        ['Cognition', /(?:cognition|devin|\bswe(?:[-_.]?\d|\b))/i],
+        ['GLM', /(?:\bglm\b|glm[-_.\s]?\d|智谱|zhipu|chatglm|bigmodel)/i],
+        ['Moonshot', /(?:moonshot|kimi|月之暗面)/i],
+        ['Alibaba', /(?:alibaba|qwen|通义|千问|阿里|aliyun|dashscope)/i],
+        ['xAI', /(?:\bxai\b|\bx\.ai\b|grok)/i],
+        ['MiniMax', /(?:minimax|稀宇|海螺|hailuo|\babab(?:[-_.\s]?\d|\b)|\bm2(?:\.\d)?\b|\bm3(?:\.\d)?\b|\bm4\b)/i],
+        ['Xiaomi', /(?:xiaomi|\bmimo(?:[-_.\s]?\d|\b)|小米)/i],
+        ['Mistral', /(?:mistral|mixtral|codestral|pixtral|ministral)/i],
+        ['Meta', /(?:meta[-_.\s]?llama|\bmeta\b|\bllama(?:[-_.\s]?\d|\b))/i],
+        ['Cohere', /(?:cohere|command[-_.\s]?r)/i],
+        ['OpenAI', /(?:openai|chatgpt|codex|\bgpt(?:[-_.\s]?\d|\b)|\bo[134](?:[-_.\s]|$|\b))/i]
+      ];
+
+      function strictBool(v) {
+        return v === true;
+      }
+
+      function readSafeString(v, opts) {
+        if (v === null || typeof v === 'undefined') return '';
+        if (typeof v !== 'string') {
+          if (opts && opts.rejectNonString) return null;
+          return '';
+        }
+        // Check control/line-separator characters BEFORE trim so trailing LF/U+2028/U+0085 cannot slip past
+        if (CTRL_CHAR_RE.test(v)) {
+          if (opts && opts.rejectControl) return null;
+          v = v.replace(/[\r\n\t\u0085\u2028\u2029]+/g, ' ').replace(/[\x00-\x1f\x7f-\x9f]/g, '');
+        }
+        return v.trim();
+      }
+
+      function normalizeExplicitFamily(rawFam) {
+        var f = readSafeString(rawFam, { rejectNonString: true, rejectControl: true });
+        if (!f) return '';
+        var low = f.toLowerCase();
+        if (low === 'custom' || low === 'unknown' || low === '未知') return '';
+        if (CANONICAL_FAMILY_MAP[low]) return CANONICAL_FAMILY_MAP[low];
+        return f;
+      }
+
+      function matchCustomFamilyAlias(text, customAliasList) {
+        if (!customAliasList || !customAliasList.length || !text) return '';
+        var low = String(text).toLowerCase();
+        for (var i = 0; i < customAliasList.length; i++) {
+          var pair = customAliasList[i];
+          if (pair.re.test(low)) return pair.family;
+        }
+        return '';
+      }
+
+      function inferFamily(modelId, label, agent, customAliasList) {
+        var text = (String(modelId || '') + ' ' + String(label || '')).trim();
+        var cfHit = matchCustomFamilyAlias(text, customAliasList);
+        if (cfHit) return cfHit;
+        for (var i = 0; i < FAMILY_PATTERNS.length; i++) {
+          if (FAMILY_PATTERNS[i][1].test(text)) return FAMILY_PATTERNS[i][0];
+        }
+        var a = String(agent || '').toLowerCase();
+        var cfAgent = matchCustomFamilyAlias(a, customAliasList);
+        if (cfAgent) return cfAgent;
+        if (a.indexOf('codex') !== -1) return 'OpenAI';
+        if (a.indexOf('claude') !== -1) return 'Anthropic';
+        if (a.indexOf('antigravity') !== -1) return 'Google';
+        if (a.indexOf('dsh') !== -1) return 'DeepSeek';
+        if (a.indexOf('minimax') !== -1) return 'MiniMax';
+        if (a.indexOf('kimi') !== -1) return 'Moonshot';
+        if (a.indexOf('qwen') !== -1) return 'Alibaba';
+        if (a.indexOf('grok') !== -1) return 'xAI';
+        return 'Custom';
+      }
+
+      function normalizeSource(src, modelId) {
+        var s = String(src || '').toLowerCase().trim();
+        if (String(modelId || '').indexOf('profile:magpie~') === 0 || s === 'magpie') return 'magpie';
+        if (s === 'platform' || s === 'relay' || s === 'mira' || s === 'official') return 'platform';
+        if (s === 'own' || s === 'account' || s === 'direct') return 'own';
+        return 'own';
+      }
+
+      function sourceBadgeText(src) {
+        if (src === 'platform') return 'Mira 官方';
+        if (src === 'magpie') return 'Magpie';
+        return '自己账号';
+      }
+
+      function familyDisplayText(fam) {
+        if (fam === 'Google') return 'Gemini (Google)';
+        if (fam === 'Anthropic') return 'Claude (Anthropic)';
+        if (fam === 'Moonshot') return 'Kimi (Moonshot)';
+        if (fam === 'Alibaba') return 'Qwen (Alibaba)';
+        if (fam === 'Xiaomi') return 'MiMo (Xiaomi)';
+        return fam;
+      }
+
+      function modelKey(m) {
+        return JSON.stringify([m.source, m.agent || '', m.model]);
+      }
+
+      function makeTupleKey(source, agent, model) {
+        return JSON.stringify([source, agent || '', model]);
+      }
+
+      function parseConcatenatedJson(text) {
+        var s = String(text || '').trim();
+        if (!s) return { ok: false, error: '内容为空' };
+        try {
+          var single = JSON.parse(s);
+          if (single && typeof single === 'object') return { ok: true, docs: [single] };
+          return { ok: false, error: '顶层必须是 JSON 对象或数组' };
+        } catch (eSingle) {
+          // Try strict sequential top-level JSON values (e.g. two raw CLI outputs pasted together)
+        }
+        var docs = [];
+        var pos = 0;
+        var len = s.length;
+        while (pos < len) {
+          while (pos < len && /\s/.test(s.charAt(pos))) pos++;
+          if (pos >= len) break;
+          var ch = s.charAt(pos);
+          if (ch !== '{' && ch !== '[') {
+            return { ok: false, error: 'JSON 语法无效（存在非 JSON 文本或损坏片段）' };
+          }
+          var depth = 0;
+          var inStr = false;
+          var escaped = false;
+          var end = -1;
+          for (var i = pos; i < len; i++) {
+            var c = s.charAt(i);
+            if (inStr) {
+              if (escaped) {
+                escaped = false;
+              } else if (c === '\\') {
+                escaped = true;
+              } else if (c === '"') {
+                inStr = false;
+              }
+            } else {
+              if (c === '"') {
+                inStr = true;
+              } else if (c === '{' || c === '[') {
+                depth++;
+              } else if (c === '}' || c === ']') {
+                depth--;
+                if (depth === 0) {
+                  end = i + 1;
+                  break;
+                }
+                if (depth < 0) {
+                  return { ok: false, error: 'JSON 括号不匹配' };
+                }
+              }
+            }
+          }
+          if (end === -1) {
+            return { ok: false, error: 'JSON 未闭合或语法损坏' };
+          }
+          var chunk = s.slice(pos, end);
+          try {
+            var parsed = JSON.parse(chunk);
+            if (!parsed || typeof parsed !== 'object') {
+              return { ok: false, error: 'JSON 片段必须为对象或数组' };
+            }
+            docs.push(parsed);
+          } catch (eChunk) {
+            return { ok: false, error: 'JSON 语法错误，未修改当前列表' };
+          }
+          pos = end;
+        }
+        if (!docs.length) return { ok: false, error: '未解析到有效 JSON 对象' };
+        return { ok: true, docs: docs };
+      }
+
+      function extractJsonBlocks(raw) {
+        var text = String(raw || '').trim();
+        if (!text) return { ok: false, error: '输入内容为空' };
+        // Scan fenced blocks and also reject unclosed fences or silently dropped trailing raw JSON
+        var fenceTokenRe = /```/g;
+        var fencePositions = [];
+        var fm;
+        while ((fm = fenceTokenRe.exec(text)) !== null) {
+          fencePositions.push(fm.index);
+        }
+        if (fencePositions.length > 0) {
+          if (fencePositions.length % 2 !== 0) {
+            return { ok: false, error: '检测到未闭合的 JSON 代码块围栏（请复制完整内容后重试），已保留原列表' };
+          }
+          var allDocs = [];
+          var cursor = 0;
+          for (var fi = 0; fi < fencePositions.length; fi += 2) {
+            var openIdx = fencePositions[fi];
+            var closeIdx = fencePositions[fi + 1];
+            // Check text outside fence for bare JSON payloads that would otherwise be dropped
+            var outsideBefore = text.slice(cursor, openIdx).trim();
+            if (outsideBefore && (outsideBefore.indexOf('{') !== -1 || outsideBefore.indexOf('[') !== -1)) {
+              var outRes = parseConcatenatedJson(outsideBefore);
+              if (!outRes.ok) {
+                return { ok: false, error: '围栏外包含无法解析的 JSON 片段，已保留原列表' };
+              }
+              for (var ob = 0; ob < outRes.docs.length; ob++) allDocs.push(outRes.docs[ob]);
+            }
+            var innerRaw = text.slice(openIdx + 3, closeIdx);
+            var inner = innerRaw.replace(/^(?:json)?[ \t]*\r?\n?/i, '').trim();
+            if (!inner) {
+              return { ok: false, error: '第 ' + (fi / 2 + 1) + ' 段 JSON 代码块为空，已保留原列表' };
+            }
+            var res = parseConcatenatedJson(inner);
+            if (!res.ok) {
+              return { ok: false, error: '第 ' + (fi / 2 + 1) + ' 段 JSON 代码块语法损坏，已保留原列表' };
+            }
+            for (var j = 0; j < res.docs.length; j++) allDocs.push(res.docs[j]);
+            cursor = closeIdx + 3;
+          }
+          var trailing = text.slice(cursor).trim();
+          if (trailing && (trailing.indexOf('{') !== -1 || trailing.indexOf('[') !== -1)) {
+            var tailRes = parseConcatenatedJson(trailing);
+            if (!tailRes.ok) {
+              return { ok: false, error: '围栏后包含无法解析的 JSON 片段，已保留原列表' };
+            }
+            for (var tb = 0; tb < tailRes.docs.length; tb++) allDocs.push(tailRes.docs[tb]);
+          }
+          if (!allDocs.length) return { ok: false, error: '未解析到有效 JSON 数据' };
+          return { ok: true, docs: allDocs };
+        }
+        return parseConcatenatedJson(text);
+      }
+
+      function escapeRegExpStr(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function parseDiscoveredPayload(rawText) {
+        var extracted = extractJsonBlocks(rawText);
+        if (!extracted.ok) {
+          return { ok: false, error: extracted.error || 'JSON 解析失败' };
+        }
+        var docs = extracted.docs;
+        var out = [];
+        var byKey = newDict();
+        var signedOutAgents = newDict();
+        var catalogAgentsSeen = newDict();
+        var customFamilyAliases = [];
+        var defOrderCode = [];
+        var defOrderProse = [];
+        var collectedReviewers = [];
+        var hasError = '';
+
+        // Pre-pass: gather custom_families aliases so catalog inference uses them regardless of chunk order
+        function collectCustomFamilies(obj) {
+          if (hasError || !obj || typeof obj !== 'object') return;
+          if (Array.isArray(obj)) {
+            for (var i = 0; i < obj.length; i++) collectCustomFamilies(obj[i]);
+            return;
+          }
+          if (obj.custom_families && typeof obj.custom_families === 'object' && !Array.isArray(obj.custom_families)) {
+            var fKeys = Object.keys(obj.custom_families);
+            for (var k = 0; k < fKeys.length; k++) {
+              var famName = readSafeString(fKeys[k], { rejectNonString: true, rejectControl: true });
+              if (famName === null) { hasError = 'custom_families 家族名含非法字符'; return; }
+              if (!famName) continue;
+              var rawAliases = obj.custom_families[fKeys[k]];
+              var list = Array.isArray(rawAliases) ? rawAliases.slice() : [];
+              list.push(famName);
+              for (var ai = 0; ai < list.length; ai++) {
+                var al = readSafeString(list[ai], { rejectNonString: true, rejectControl: true });
+                if (al === null) { hasError = 'custom_families 别名含非法字符'; return; }
+                if (!al) continue;
+                var esc = escapeRegExpStr(al.toLowerCase());
+                var re = new RegExp('(?:^|[^a-z0-9_])' + esc + '(?:$|[^a-z0-9_])', 'i');
+                customFamilyAliases.push({ family: famName, alias: al.toLowerCase(), re: re });
+              }
+            }
+          }
+        }
+        for (var cfDoc = 0; cfDoc < docs.length; cfDoc++) {
+          collectCustomFamilies(docs[cfDoc]);
+          if (hasError) return { ok: false, error: hasError };
+        }
+        customFamilyAliases.sort(function (a, b) { return b.alias.length - a.alias.length; });
+
+        function pushCatalogModel(entry) {
+          if (!entry || typeof entry !== 'object') return null;
+          var mId = readSafeString(entry.model, { rejectNonString: true, rejectControl: true });
+          if (mId === null) {
+            hasError = '模型标识含非法类型或换行/控制字符，已拒绝导入';
+            return null;
+          }
+          if (!mId) return null;
+          var ag = readSafeString(entry.agent, { rejectNonString: true, rejectControl: true });
+          if (ag === null) {
+            hasError = 'agent 字段含非法类型或换行/控制字符，已拒绝导入';
+            return null;
+          }
+          var src = normalizeSource(entry.source, mId);
+          if (!ag && src === 'magpie') ag = 'minimax';
+          var rawLbl = readSafeString(entry.label, { rejectNonString: true, rejectControl: false });
+          if (rawLbl === null) {
+            hasError = 'label 字段类型无效，已拒绝导入';
+            return null;
+          }
+          var lbl = rawLbl || mId;
+          var expFam = '';
+          if (typeof entry.family !== 'undefined' && entry.family !== null && entry.family !== '') {
+            if (typeof entry.family !== 'string' || CTRL_CHAR_RE.test(entry.family)) {
+              hasError = 'family 字段含非法类型或换行/控制字符，已拒绝导入';
+              return null;
+            }
+            expFam = normalizeExplicitFamily(entry.family);
+          }
+          var fam = expFam || inferFamily(mId, lbl, ag, customFamilyAliases);
+          var prov = readSafeString(entry.provider, { rejectControl: false }) || '';
+          var rid = readSafeString(entry.reviewerId, { rejectNonString: true, rejectControl: true });
+          if (rid === null) {
+            hasError = 'reviewerId 含非法类型或换行/控制字符，已拒绝导入';
+            return null;
+          }
+          var rname = readSafeString(entry.reviewerName, { rejectControl: false }) || '';
+          var isEn = strictBool(entry.enabled);
+          var isPri = strictBool(entry.priority);
+          var item = {
+            source: src,
+            agent: ag,
+            model: mId,
+            label: lbl,
+            family: fam,
+            explicitFamily: Boolean(expFam),
+            provider: prov,
+            enabled: isEn,
+            unverified: strictBool(entry.unverified),
+            priority: isPri,
+            reviewerId: rid,
+            reviewerName: rname,
+            bindings: [],
+            orderRank: 99999,
+            roleRank: 999,
+            seq: out.length
+          };
+          if (isEn && rid) {
+            item.bindings.push({
+              reviewerId: rid,
+              reviewerName: rname || rid,
+              role: 'primary',
+              fallbackName: '',
+              fallbackIndex: 0,
+              source: src,
+              agent: ag,
+              model: mId,
+              route: entry.route || (src === 'platform' ? 'platform' : (src === 'own' ? 'own' : null))
+            });
+          }
+          var k = modelKey(item);
+          if (byKey[k]) {
+            var exist = byKey[k];
+            if (item.explicitFamily && !exist.explicitFamily) {
+              exist.family = item.family;
+              exist.explicitFamily = true;
+            }
+            if (item.enabled) exist.enabled = true;
+            if (item.priority) exist.priority = true;
+            if (item.reviewerId && !exist.reviewerId) exist.reviewerId = item.reviewerId;
+            if (item.reviewerName && !exist.reviewerName) exist.reviewerName = item.reviewerName;
+            if (item.bindings.length) {
+              for (var bi = 0; bi < item.bindings.length; bi++) {
+                exist.bindings.push(item.bindings[bi]);
+              }
+            }
+            return exist;
+          }
+          byKey[k] = item;
+          out.push(item);
+          return item;
+        }
+
+        // Pass 1: collect all catalogs, login states, default_order, and reviewers (order-independent)
+        function collectPass1(obj) {
+          if (hasError || !obj || typeof obj !== 'object') return;
+          if (Array.isArray(obj)) {
+            for (var i = 0; i < obj.length; i++) {
+              var el = obj[i];
+              if (!el || typeof el !== 'object') continue;
+              if (typeof el.model !== 'undefined' || (typeof el.id !== 'undefined' && !el.prompt_fallback && !Array.isArray(el.fallbacks) && !el.models && !el.catalog && !el.cli && !el.reviewers)) {
+                var rawM = typeof el.model !== 'undefined' ? el.model : el.id;
+                pushCatalogModel({
+                  source: el.source || el.route,
+                  route: el.route || null,
+                  agent: el.agent,
+                  model: rawM,
+                  label: typeof el.label !== 'undefined' ? el.label : (typeof el.displayName !== 'undefined' ? el.displayName : (typeof el.name !== 'undefined' ? el.name : rawM)),
+                  family: el.family,
+                  provider: el.provider,
+                  enabled: strictBool(el.enabled) || strictBool(el.active),
+                  priority: strictBool(el.priority),
+                  reviewerId: typeof el.reviewerId !== 'undefined' ? el.reviewerId : (typeof el.reviewer_id !== 'undefined' ? el.reviewer_id : ''),
+                  reviewerName: typeof el.reviewerName !== 'undefined' ? el.reviewerName : (typeof el.reviewer_name !== 'undefined' ? el.reviewer_name : '')
+                });
+              } else {
+                collectPass1(el);
+              }
+            }
+            return;
+          }
+          if (Array.isArray(obj.models)) {
+            collectPass1(obj.models);
+          }
+          if (obj.catalog && typeof obj.catalog === 'object' && Array.isArray(obj.catalog.grouped_models)) {
+            var gms = obj.catalog.grouped_models;
+            for (var g = 0; g < gms.length; g++) {
+              var grp = gms[g];
+              if (!grp || typeof grp !== 'object') continue;
+              var entries = Array.isArray(grp.entries) ? grp.entries : [];
+              var dn = readSafeString(grp.displayName, { rejectControl: false }) || '';
+              for (var e = 0; e < entries.length; e++) {
+                var ent = entries[e];
+                if (!ent || typeof ent !== 'object') continue;
+                var eid = readSafeString(ent.id, { rejectNonString: true, rejectControl: true });
+                if (eid === null) { hasError = 'Magpie 目录条目 id 非法'; return; }
+                if (!eid) continue;
+                var fullId = eid.indexOf('profile:magpie~') === 0 ? eid : ('profile:magpie~' + eid);
+                var prov = readSafeString(ent.provider, { rejectControl: false }) || '';
+                pushCatalogModel({
+                  source: 'magpie',
+                  agent: 'minimax',
+                  model: fullId,
+                  label: dn ? (dn + ' (' + (prov || eid) + ')') : fullId,
+                  family: inferFamily(eid, dn, '', customFamilyAliases),
+                  provider: prov
+                });
+              }
+            }
+          }
+          if (obj.cli && typeof obj.cli === 'object' && obj.cli.agent_catalog && typeof obj.cli.agent_catalog === 'object') {
+            var ac = obj.cli.agent_catalog;
+            var rawAg = typeof ac.agent !== 'undefined' ? ac.agent : obj.agent_filter;
+            var agId = readSafeString(rawAg, { rejectNonString: true, rejectControl: true });
+            if (agId === null) { hasError = '目录 agent 字段含非法类型或换行/控制字符，已拒绝导入'; return; }
+            var signedOut = String(ac.modelsRead || '').toLowerCase() === 'signed-out';
+            if (agId) {
+              catalogAgentsSeen[agId] = true;
+              if (signedOut) signedOutAgents[agId] = true;
+            }
+            if (Array.isArray(ac.models)) {
+              var rMap = (ac.routeByModel && typeof ac.routeByModel === 'object') ? ac.routeByModel : {};
+              var qMap = (ac.quotaRatioByModel && typeof ac.quotaRatioByModel === 'object') ? ac.quotaRatioByModel : {};
+              var ownSet = newDict();
+              if (Array.isArray(ac.ownOnlyModels)) {
+                for (var oi = 0; oi < ac.ownOnlyModels.length; oi++) {
+                  if (typeof ac.ownOnlyModels[oi] === 'string') ownSet[ac.ownOnlyModels[oi]] = true;
+                }
+              }
+              for (var mi = 0; mi < ac.models.length; mi++) {
+                var m = ac.models[mi];
+                if (!m) continue;
+                var midRaw = typeof m === 'string' ? m : (typeof m === 'object' ? (typeof m.id !== 'undefined' ? m.id : (typeof m.value !== 'undefined' ? m.value : m.model)) : null);
+                var mid = readSafeString(midRaw, { rejectNonString: true, rejectControl: true });
+                if (mid === null) { hasError = '目录模型 id 含非法类型或控制字符'; return; }
+                if (!mid) continue;
+                var mlbl = typeof m === 'string' ? m : (readSafeString(m.label || m.displayName || m.name, { rejectControl: false }) || mid);
+                var fam = inferFamily(mid, mlbl, agId, customFamilyAliases);
+                if (mid.indexOf('profile:magpie~') === 0) {
+                  pushCatalogModel({ source: 'magpie', agent: agId || 'minimax', model: mid, label: mlbl, family: fam, provider: '' });
+                } else if (Object.prototype.hasOwnProperty.call(rMap, mid) && rMap[mid] === 'relay') {
+                  pushCatalogModel({ source: 'platform', agent: agId, model: mid, label: mlbl, family: fam, provider: '' });
+                } else {
+                  var inQuota = Object.prototype.hasOwnProperty.call(qMap, mid);
+                  var isOwnOnly = Boolean(ownSet[mid]) || (Object.prototype.hasOwnProperty.call(rMap, mid) && rMap[mid] === 'direct');
+                  if (!signedOut) {
+                    pushCatalogModel({ source: 'own', agent: agId, model: mid, label: mlbl, family: fam, provider: '' });
+                  }
+                  if (inQuota && !isOwnOnly) {
+                    pushCatalogModel({ source: 'platform', agent: agId, model: mid, label: mlbl, family: fam, provider: '' });
+                  }
+                }
+              }
+            }
+          }
+          if (obj.agents && typeof obj.agents === 'object' && !Array.isArray(obj.agents)) {
+            var agKeys = Object.keys(obj.agents);
+            for (var ak = 0; ak < agKeys.length; ak++) {
+              collectPass1(obj.agents[agKeys[ak]]);
+            }
+          }
+          if (obj.default_order && typeof obj.default_order === 'object') {
+            if (Array.isArray(obj.default_order.code_and_analysis) && !defOrderCode.length) {
+              for (var di = 0; di < obj.default_order.code_and_analysis.length; di++) {
+                var idC = readSafeString(obj.default_order.code_and_analysis[di], { rejectNonString: true, rejectControl: true });
+                if (idC) defOrderCode.push(idC);
+              }
+            }
+            if (Array.isArray(obj.default_order.prose_and_report) && !defOrderProse.length) {
+              for (var dp = 0; dp < obj.default_order.prose_and_report.length; dp++) {
+                var idP = readSafeString(obj.default_order.prose_and_report[dp], { rejectNonString: true, rejectControl: true });
+                if (idP) defOrderProse.push(idP);
+              }
+            }
+          }
+          var revList = Array.isArray(obj.reviewers) ? obj.reviewers : (Array.isArray(obj.active) ? obj.active : null);
+          if (revList) {
+            for (var ri = 0; ri < revList.length; ri++) {
+              if (revList[ri] && typeof revList[ri] === 'object') collectedReviewers.push(revList[ri]);
+            }
+          }
+        }
+
+        for (var d = 0; d < docs.length; d++) {
+          collectPass1(docs[d]);
+          if (hasError) return { ok: false, error: hasError };
+        }
+
+        // Handle signed-out agents across all chunks: drop unenabled own catalog entries AND mark enabled compact own entries unverified
+        if (Object.keys(signedOutAgents).length > 0) {
+          var filteredOut = [];
+          byKey = newDict();
+          for (var soi = 0; soi < out.length; soi++) {
+            var soItem = out[soi];
+            if (soItem.source === 'own' && soItem.agent && signedOutAgents[soItem.agent]) {
+              if (!soItem.enabled) continue;
+              soItem.unverified = true;
+            }
+            byKey[modelKey(soItem)] = soItem;
+            filteredOut.push(soItem);
+          }
+          out = filteredOut;
+        }
+
+        // Pass 2: strictly match reviewers onto exact (source, agent, model) entries; never cross-source/cross-agent hijack
+        var hasCatalogInput = out.length > 0 || Object.keys(catalogAgentsSeen).length > 0;
+        for (var rIdx = 0; rIdx < collectedReviewers.length; rIdx++) {
+          var rev = collectedReviewers[rIdx];
+          var rid = readSafeString(rev.id, { rejectNonString: true, rejectControl: true });
+          if (rid === null) return { ok: false, error: '复核助手 id 含非法字符，已拒绝导入' };
+          var rname = readSafeString(rev.name, { rejectControl: false }) || rid;
+          var rfam = '';
+          if (typeof rev.family !== 'undefined' && rev.family !== null && rev.family !== '') {
+            if (typeof rev.family !== 'string' || CTRL_CHAR_RE.test(rev.family)) {
+              return { ok: false, error: '复核助手 family 含非法字符，已拒绝导入' };
+            }
+            rfam = normalizeExplicitFamily(rev.family);
+          }
+          var orderPos = rid ? defOrderCode.indexOf(rid) : -1;
+          var revRank = orderPos >= 0 ? orderPos : (1000 + rIdx);
+          var pf = (rev.prompt_fallback && typeof rev.prompt_fallback === 'object') ? rev.prompt_fallback : {};
+          var targets = [];
+          var pModel = readSafeString(typeof pf.model !== 'undefined' ? pf.model : rev.model, { rejectNonString: true, rejectControl: true });
+          if (pModel === null) return { ok: false, error: '复核助手主模型标识含非法字符，已拒绝导入' };
+          if (pModel) {
+            var pAgent = readSafeString(typeof pf.agent !== 'undefined' ? pf.agent : rev.agent, { rejectNonString: true, rejectControl: true });
+            if (pAgent === null) return { ok: false, error: '复核助手 agent 含非法字符，已拒绝导入' };
+            var pRoute = readSafeString(typeof pf.route !== 'undefined' ? pf.route : (typeof rev.route !== 'undefined' ? rev.route : rev.source), { rejectControl: true });
+            targets.push({
+              role: 'primary',
+              fallbackName: 'primary',
+              fallbackIndex: 0,
+              agent: pAgent,
+              model: pModel,
+              route: pRoute || null
+            });
+          }
+          if (Array.isArray(rev.fallbacks)) {
+            for (var fi = 0; fi < rev.fallbacks.length; fi++) {
+              var fb = rev.fallbacks[fi];
+              if (!fb || typeof fb !== 'object') continue;
+              var fbModel = readSafeString(fb.model, { rejectNonString: true, rejectControl: true });
+              if (fbModel === null) return { ok: false, error: '备用模型标识含非法字符，已拒绝导入' };
+              if (!fbModel) continue;
+              var fbAgent = readSafeString(typeof fb.agent !== 'undefined' ? fb.agent : (typeof pf.agent !== 'undefined' ? pf.agent : rev.agent), { rejectNonString: true, rejectControl: true });
+              if (fbAgent === null) return { ok: false, error: '备用模型 agent 含非法字符，已拒绝导入' };
+              var fbRoute = readSafeString(typeof fb.route !== 'undefined' ? fb.route : fb.source, { rejectControl: true });
+              var fbName = readSafeString(fb.source || fb.name || ('fallback-' + (fi + 1)), { rejectControl: true }) || ('fallback-' + (fi + 1));
+              targets.push({
+                role: 'fallback',
+                fallbackName: fbName,
+                fallbackIndex: fi + 1,
+                agent: fbAgent,
+                model: fbModel,
+                route: fbRoute || null
+              });
+            }
+          }
+          for (var ti = 0; ti < targets.length; ti++) {
+            var t = targets[ti];
+            var wantedSrc = normalizeSource(t.route || (t.model.indexOf('profile:magpie~') === 0 ? 'magpie' : 'own'), t.model);
+            var exactKey = makeTupleKey(wantedSrc, t.agent || '', t.model);
+            var matched = byKey[exactKey] || null;
+            // Strict exact-source + exact-agent + exact-model match only!
+            // If agent is signed-out for own source, OR ANY catalog was provided and this exact tuple is missing -> mark unverified!
+            var isSignedOutOwn = Boolean(wantedSrc === 'own' && t.agent && signedOutAgents[t.agent]);
+            var binding = {
+              reviewerId: rid,
+              reviewerName: rname,
+              role: t.role,
+              fallbackName: t.fallbackName,
+              fallbackIndex: t.fallbackIndex,
+              source: wantedSrc,
+              agent: t.agent,
+              model: t.model,
+              route: t.route
+            };
+            if (matched && !isSignedOutOwn && !matched.unverified) {
+              matched.enabled = true;
+              if (rfam) {
+                matched.family = rfam;
+                matched.explicitFamily = true;
+              }
+              if (rid && !matched.reviewerId) matched.reviewerId = rid;
+              if (rname && !matched.reviewerName) matched.reviewerName = rname;
+              matched.bindings.push(binding);
+              if (revRank < matched.orderRank || (revRank === matched.orderRank && t.fallbackIndex < matched.roleRank)) {
+                matched.orderRank = revRank;
+                matched.roleRank = t.fallbackIndex;
+              }
+            } else {
+              var needVerify = isSignedOutOwn || hasCatalogInput;
+              var created = pushCatalogModel({
+                source: wantedSrc,
+                route: t.route,
+                agent: t.agent,
+                model: t.model,
+                label: rname ? (t.model + (rid ? (' (@' + rid + ')') : '')) : t.model,
+                family: rfam || inferFamily(t.model, rname, t.agent, customFamilyAliases),
+                enabled: true,
+                unverified: needVerify,
+                priority: orderPos === 0 && t.fallbackIndex === 0,
+                reviewerId: rid,
+                reviewerName: rname
+              });
+              if (created) {
+                created.unverified = needVerify;
+                // Replace default binding with exact role/fallback binding
+                var dupFound = false;
+                for (var cb = 0; cb < created.bindings.length; cb++) {
+                  if (created.bindings[cb].reviewerId === rid && created.bindings[cb].role === t.role && created.bindings[cb].fallbackIndex === t.fallbackIndex) {
+                    created.bindings[cb] = binding;
+                    dupFound = true;
+                    break;
+                  }
+                }
+                if (!dupFound) {
+                  created.bindings = created.bindings.filter(function (b) { return !(b.reviewerId === rid && b.role === 'primary' && t.role === 'fallback' && b.fallbackName === ''); });
+                  created.bindings.push(binding);
+                }
+                if (revRank < created.orderRank || (revRank === created.orderRank && t.fallbackIndex < created.roleRank)) {
+                  created.orderRank = revRank;
+                  created.roleRank = t.fallbackIndex;
+                }
+              }
+            }
+          }
+        }
+
+        // Also apply default_order ranking for compact models[] that carry reviewerId without reviewers[]
+        if (!collectedReviewers.length && defOrderCode.length) {
+          for (var cm = 0; cm < out.length; cm++) {
+            if (out[cm].enabled && out[cm].reviewerId) {
+              var cPos = defOrderCode.indexOf(out[cm].reviewerId);
+              if (cPos >= 0) {
+                out[cm].orderRank = cPos;
+                out[cm].roleRank = 0;
+              }
+            }
+          }
+        }
+
+        if (!out.length) {
+          return { ok: false, error: '未在 JSON 中找到有效的模型条目' };
+        }
+
+        // Deterministic sort: reviewer default_order rank -> primary before fallback -> enabled before non-enabled -> original seq
+        out.sort(function (a, b) {
+          if (a.enabled !== b.enabled) return a.enabled ? -1 : 1;
+          if (a.orderRank !== b.orderRank) return a.orderRank - b.orderRank;
+          if (a.roleRank !== b.roleRank) return a.roleRank - b.roleRank;
+          if (a.priority !== b.priority) return a.priority ? -1 : 1;
+          return a.seq - b.seq;
+        });
+
+        return {
+          ok: true,
+          models: out,
+          defaultOrderCode: defOrderCode,
+          defaultOrderProse: defOrderProse
+        };
+      }
+
+      function syncSelectedOrder() {
+        var validKeys = newDict();
+        for (var i = 0; i < importState.models.length; i++) {
+          validKeys[modelKey(importState.models[i])] = true;
+        }
+        var next = [];
+        var seen = newDict();
+        for (var j = 0; j < importState.selectedOrder.length; j++) {
+          var k = importState.selectedOrder[j];
+          if (importState.selected[k] && validKeys[k] && !seen[k]) {
+            seen[k] = true;
+            next.push(k);
+          }
+        }
+        for (var m = 0; m < importState.models.length; m++) {
+          var mk = modelKey(importState.models[m]);
+          if (importState.selected[mk] && !seen[mk]) {
+            seen[mk] = true;
+            next.push(mk);
+          }
+        }
+        importState.selectedOrder = next;
+      }
+
+      function moveSelectedKey(key, delta) {
+        mutationEpoch++;
+        syncSelectedOrder();
+        var idx = importState.selectedOrder.indexOf(key);
+        if (idx === -1) return;
+        var target = idx + delta;
+        if (target < 0 || target >= importState.selectedOrder.length) return;
+        importState.selectedOrder.splice(idx, 1);
+        importState.selectedOrder.splice(target, 0, key);
+        saveImportedModels();
+        renderImportView();
+      }
+
+      function reorderSelectedKeys(fromKey, toKey) {
+        if (!fromKey || !toKey || fromKey === toKey) return;
+        mutationEpoch++;
+        syncSelectedOrder();
+        var fromIdx = importState.selectedOrder.indexOf(fromKey);
+        var toIdx = importState.selectedOrder.indexOf(toKey);
+        if (fromIdx === -1 || toIdx === -1) return;
+        importState.selectedOrder.splice(fromIdx, 1);
+        importState.selectedOrder.splice(toIdx, 0, fromKey);
+        saveImportedModels();
+        renderImportView();
+      }
+
+      function dictToPlain(d) {
+        var out = {};
+        var keys = Object.keys(d || {});
+        for (var i = 0; i < keys.length; i++) {
+          if (d[keys[i]]) out[keys[i]] = true;
+        }
+        return out;
+      }
+
+      function plainToDict(obj) {
+        var d = newDict();
+        if (!obj || typeof obj !== 'object') return d;
+        var keys = Object.keys(obj);
+        for (var i = 0; i < keys.length; i++) {
+          if (obj[keys[i]] === true) d[keys[i]] = true;
+        }
+        return d;
+      }
+
+      function nextRev() {
+        var now = Date.now();
+        importState.rev = now > importState.rev ? now : (importState.rev + 1);
+        return importState.rev;
+      }
+
+      function writeSnapshotBoth(snapshot, onAllFail) {
+        var payload = JSON.stringify(snapshot);
+        var localOk = false;
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(STORAGE_KEY, payload);
+            localOk = true;
+          }
+        } catch (e) {
+          localOk = false;
+        }
+        if (typeof window.space !== 'undefined' && window.space && window.space.storage && typeof window.space.storage.set === 'function') {
+          try {
+            Promise.resolve(window.space.storage.set(STORAGE_KEY, payload)).then(function (r) {
+              if (r === false && !localOk && typeof onAllFail === 'function') onAllFail();
+            }).catch(function () {
+              if (!localOk && typeof onAllFail === 'function') onAllFail();
+            });
+            return true;
+          } catch (e2) {
+            if (!localOk) {
+              if (typeof onAllFail === 'function') onAllFail();
+              return false;
+            }
+            return true;
+          }
+        }
+        if (!localOk) {
+          if (typeof onAllFail === 'function') onAllFail();
+          return false;
+        }
+        return true;
+      }
+
+      function saveImportedModels(onAllFail) {
+        syncSelectedOrder();
+        var cb = typeof onAllFail === 'function' ? onAllFail : function () {
+          toast('仅本页生效（宿主与本地缓存写入均失败）');
+        };
+        return writeSnapshotBoth({
+          version: 5,
+          rev: nextRev(),
+          cleared: false,
+          models: importState.models,
+          selected: dictToPlain(importState.selected),
+          selectedOrder: importState.selectedOrder.slice(),
+          initialEnabled: dictToPlain(importState.initialEnabled),
+          initialOrder: importState.initialOrder.slice(),
+          activeSources: dictToPlain(importState.activeSources),
+          defaultOrderCode: importState.defaultOrderCode.slice(),
+          defaultOrderProse: importState.defaultOrderProse.slice()
+        }, cb);
+      }
+
+      function clearSavedModels(onAllFail) {
+        // Write a tombstone with newer rev so a failing delete on one backend cannot resurrect old data
+        return writeSnapshotBoth({
+          version: 5,
+          rev: nextRev(),
+          cleared: true,
+          models: []
+        }, onAllFail);
+      }
+
+      function isPlainObj(v) {
+        return Boolean(v && typeof v === 'object' && !Array.isArray(v));
+      }
+
+      function validateSnapshot(raw) {
+        if (!raw) return null;
+        var obj = raw;
+        if (typeof raw === 'string') {
+          try { obj = JSON.parse(raw); } catch (e) { return null; }
+        }
+        if (!isPlainObj(obj)) return null;
+        var rev = (typeof obj.rev === 'number' && isFinite(obj.rev) && obj.rev >= 0) ? obj.rev : 0;
+        if (obj.cleared === true) {
+          return { rev: rev, cleared: true, models: [] };
+        }
+        if (!Array.isArray(obj.models) || obj.models.length === 0) return null;
+        // Strict structural validation on selection/order fields: corrupt null/non-object must reject the whole snapshot!
+        if (!isPlainObj(obj.selected) || !Array.isArray(obj.selectedOrder) || !isPlainObj(obj.initialEnabled) || !Array.isArray(obj.initialOrder) || !isPlainObj(obj.activeSources)) {
+          return null;
+        }
+        var cleanModels = [];
+        var validKeySet = newDict();
+        var unverifiedSet = newDict();
+        for (var i = 0; i < obj.models.length; i++) {
+          var m = obj.models[i];
+          if (!isPlainObj(m)) return null;
+          var mId = readSafeString(m.model, { rejectNonString: true, rejectControl: true });
+          var ag = readSafeString(m.agent, { rejectNonString: true, rejectControl: true });
+          var fam = readSafeString(m.family, { rejectNonString: true, rejectControl: true });
+          var rid = readSafeString(m.reviewerId, { rejectNonString: true, rejectControl: true });
+          if (mId === null || !mId || ag === null || fam === null || rid === null) return null;
+          var src = normalizeSource(m.source, mId);
+          var lbl = readSafeString(m.label, { rejectControl: false }) || mId;
+          var bindings = [];
+          if (Array.isArray(m.bindings)) {
+            for (var bi = 0; bi < m.bindings.length; bi++) {
+              var b = m.bindings[bi];
+              if (!isPlainObj(b)) return null;
+              var brid = readSafeString(b.reviewerId, { rejectNonString: true, rejectControl: true });
+              var bm = readSafeString(b.model, { rejectNonString: true, rejectControl: true });
+              var bag = readSafeString(b.agent, { rejectNonString: true, rejectControl: true });
+              if (brid === null || bm === null || bag === null) return null;
+              bindings.push({
+                reviewerId: brid,
+                reviewerName: readSafeString(b.reviewerName, { rejectControl: false }) || brid,
+                role: b.role === 'fallback' ? 'fallback' : 'primary',
+                fallbackName: readSafeString(b.fallbackName, { rejectControl: true }) || '',
+                fallbackIndex: typeof b.fallbackIndex === 'number' ? b.fallbackIndex : 0,
+                source: normalizeSource(b.source, bm || mId),
+                agent: bag,
+                model: bm || mId,
+                route: readSafeString(b.route, { rejectControl: true }) || null
+              });
+            }
+          }
+          var itemObj = {
+            source: src,
+            agent: ag,
+            model: mId,
+            label: lbl,
+            family: fam || inferFamily(mId, lbl, ag),
+            explicitFamily: Boolean(m.explicitFamily),
+            provider: readSafeString(m.provider, { rejectControl: false }) || '',
+            enabled: strictBool(m.enabled),
+            unverified: strictBool(m.unverified),
+            priority: strictBool(m.priority),
+            reviewerId: rid,
+            reviewerName: readSafeString(m.reviewerName, { rejectControl: false }) || '',
+            bindings: bindings,
+            orderRank: typeof m.orderRank === 'number' ? m.orderRank : 99999,
+            roleRank: typeof m.roleRank === 'number' ? m.roleRank : 999,
+            seq: i
+          };
+          var mk = modelKey(itemObj);
+          validKeySet[mk] = true;
+          if (itemObj.unverified) unverifiedSet[mk] = true;
+          cleanModels.push(itemObj);
+        }
+        // Strictly verify selected map values are boolean true and match selectedOrder 1:1 (reject contradictory corrupt copies)
+        var rawSelKeys = Object.keys(obj.selected);
+        var selDict = newDict();
+        for (var rsk = 0; rsk < rawSelKeys.length; rsk++) {
+          var rk = rawSelKeys[rsk];
+          if (obj.selected[rk] !== true) return null;
+          if (!validKeySet[rk] || unverifiedSet[rk]) return null;
+          selDict[rk] = true;
+        }
+        var selOrder = [];
+        var seenOrd = newDict();
+        for (var soi2 = 0; soi2 < obj.selectedOrder.length; soi2++) {
+          var okKey = obj.selectedOrder[soi2];
+          if (typeof okKey !== 'string' || !selDict[okKey] || seenOrd[okKey]) return null;
+          seenOrd[okKey] = true;
+          selOrder.push(okKey);
+        }
+        if (selOrder.length !== rawSelKeys.length) return null;
+        var initOrder = obj.initialOrder.filter(function (x) { return typeof x === 'string' && validKeySet[x] && !unverifiedSet[x]; });
+        return {
+          rev: rev,
+          cleared: false,
+          models: cleanModels,
+          selected: selDict,
+          selectedOrder: selOrder,
+          initialEnabled: plainToDict(obj.initialEnabled),
+          initialOrder: initOrder,
+          activeSources: plainToDict(obj.activeSources),
+          defaultOrderCode: Array.isArray(obj.defaultOrderCode) ? obj.defaultOrderCode.filter(function (x) { return typeof x === 'string'; }) : [],
+          defaultOrderProse: Array.isArray(obj.defaultOrderProse) ? obj.defaultOrderProse.filter(function (x) { return typeof x === 'string'; }) : []
+        };
+      }
+
+      function applySnapshot(snap) {
+        if (!snap) return;
+        importState.rev = Math.max(importState.rev, snap.rev || 0);
+        if (snap.cleared) {
+          importState.models = [];
+          importState.selected = newDict();
+          importState.selectedOrder = [];
+          importState.initialEnabled = newDict();
+          importState.initialOrder = [];
+          importState.activeSources = newDict();
+          importState.defaultOrderCode = [];
+          importState.defaultOrderProse = [];
+          importState.viewMode = 'preset';
+          renderImportView();
+          return;
+        }
+        importState.models = snap.models;
+        importState.selected = snap.selected;
+        importState.selectedOrder = snap.selectedOrder;
+        importState.initialEnabled = snap.initialEnabled;
+        importState.initialOrder = snap.initialOrder;
+        importState.activeSources = snap.activeSources;
+        importState.defaultOrderCode = snap.defaultOrderCode;
+        importState.defaultOrderProse = snap.defaultOrderProse;
+        syncSelectedOrder();
+        importState.viewMode = 'imported';
+        if (importPastePanel) importPastePanel.classList.add('hidden');
+        renderImportView();
+      }
+
+      function loadSavedModels() {
+        var startEpoch = mutationEpoch;
+        var localSnap = null;
+        try {
+          if (window.localStorage) localSnap = validateSnapshot(window.localStorage.getItem(STORAGE_KEY));
+        } catch (e) {}
+
+        var pickBest = function (hostSnap) {
+          if (mutationEpoch !== startEpoch) {
+            // User already acted before startup read finished: if host clock was ahead, bump rev & re-persist current state/tombstone
+            if (hostSnap && typeof hostSnap.rev === 'number' && hostSnap.rev >= importState.rev) {
+              importState.rev = hostSnap.rev;
+              if (importState.models.length > 0) {
+                saveImportedModels();
+              } else {
+                clearSavedModels();
+              }
+            }
+            return;
+          }
+          if (hostSnap && localSnap) {
+            applySnapshot(hostSnap.rev >= localSnap.rev ? hostSnap : localSnap);
+          } else if (hostSnap) {
+            applySnapshot(hostSnap);
+          } else if (localSnap) {
+            applySnapshot(localSnap);
+          }
+        };
+
+        if (typeof window.space !== 'undefined' && window.space && window.space.storage && typeof window.space.storage.get === 'function') {
+          try {
+            Promise.resolve(window.space.storage.get(STORAGE_KEY)).then(function (val) {
+              pickBest(validateSnapshot(val));
+            }).catch(function () {
+              pickBest(null);
+            });
+            return;
+          } catch (e) {}
+        }
+        pickBest(null);
+      }
+
+      function getSelectedModels() {
+        syncSelectedOrder();
+        var map = newDict();
+        for (var i = 0; i < importState.models.length; i++) {
+          map[modelKey(importState.models[i])] = importState.models[i];
+        }
+        var res = [];
+        for (var j = 0; j < importState.selectedOrder.length; j++) {
+          var m = map[importState.selectedOrder[j]];
+          if (m) res.push(m);
+        }
+        return res;
+      }
+
+      function getRemovedEnabledModels() {
+        var removed = [];
+        for (var i = 0; i < importState.models.length; i++) {
+          var m = importState.models[i];
+          var k = modelKey(m);
+          if (importState.initialEnabled[k] && !m.unverified && !importState.selected[k]) {
+            removed.push(m);
+          }
+        }
+        return removed;
+      }
+
+      function formatReviewerIds(m) {
+        if (m.bindings && m.bindings.length) {
+          var seen = newDict();
+          var parts = [];
+          for (var i = 0; i < m.bindings.length; i++) {
+            var b = m.bindings[i];
+            if (!b.reviewerId) continue;
+            var tag = '@' + b.reviewerId + (b.role === 'fallback' ? ('[备用:' + (b.fallbackName || b.fallbackIndex) + ']') : '[主源]');
+            if (!seen[tag]) {
+              seen[tag] = true;
+              parts.push(tag);
+            }
+          }
+          if (parts.length) return parts.join('、');
+        }
+        return m.reviewerId ? ('@' + m.reviewerId) : '';
+      }
+
+      function buildImportedPrompt() {
+        var sel = getSelectedModels();
+        var removed = getRemovedEnabledModels();
+        var unverifiedList = [];
+        for (var ui = 0; ui < importState.models.length; ui++) {
+          if (importState.models[ui].unverified) unverifiedList.push(importState.models[ui]);
+        }
+        if (!sel.length && !removed.length) {
+          return {
+            label: '请先勾选可参与复核的模型',
+            cmd: '（勾选上方模型加入可用复核池，勾选后可拖动或按 ↑↓ 调整顺位并点「填入主控」直接同步）'
+          };
+        }
+        var addedCount = 0;
+        for (var a = 0; a < sel.length; a++) {
+          if (!importState.initialEnabled[modelKey(sel[a])]) addedCount++;
+        }
+        var proseDiff = importState.defaultOrderProse.length > 0 &&
+          importState.defaultOrderProse.join(',') !== importState.defaultOrderCode.join(',');
+        var orderScopeNote = proseDiff
+          ? '仅更新 default_order.code_and_analysis（保留独立的 prose_and_report 顺位）'
+          : '不同家族依次写入 default_order，同家族多个按序挂为主源+备用';
+
+        var lines = [];
+        if (sel.length) {
+          lines.push('请按以下顺位更新我的可用复核池（~/.mirasim/review-assistants.json，通过 manage_reviewers.py 配置；#1 为默认首选，' + orderScopeNote + '，派审时按跨家族规则选用或与我确认）：');
+          lines.push('【可用复核池顺位（共 ' + sel.length + ' 个）】');
+          for (var i = 0; i < sel.length; i++) {
+            var x = sel[i];
+            var k = modelKey(x);
+            var rp = x.source === 'platform' ? ' --route platform' : (x.source === 'own' ? ' --route own' : '');
+            var ap = x.agent ? ('--agent ' + x.agent + ' ') : '';
+            var tags = [];
+            if (i === 0) tags.push('⭐#1首选');
+            if (!importState.initialEnabled[k]) tags.push('+新增');
+            tags.push(x.family + ' / ' + sourceBadgeText(x.source));
+            var existIds = formatReviewerIds(x);
+            var existHint = existIds ? ('（已有 ' + existIds + '）') : '';
+            lines.push((i + 1) + '. [' + tags.join(' · ') + '] ' + ap + '--model ' + x.model + rp + existHint);
+          }
+        } else {
+          lines.push('请按以下变更从我的可用复核池移除指定配置（~/.mirasim/review-assistants.json，通过 manage_reviewers.py 操作；当前复核池已清空，不设默认首选）：');
+        }
+
+        if (removed.length) {
+          // Track which reviewerIds still have at least one kept binding (selected OR unverified)
+          var keptReviewerIds = newDict();
+          var unverifiedReviewerIds = newDict();
+          for (var si = 0; si < sel.length; si++) {
+            var sb = sel[si].bindings || [];
+            for (var sbi = 0; sbi < sb.length; sbi++) {
+              if (sb[sbi].reviewerId) keptReviewerIds[sb[sbi].reviewerId] = true;
+            }
+            if (sel[si].reviewerId) keptReviewerIds[sel[si].reviewerId] = true;
+          }
+          for (var uvi = 0; uvi < unverifiedList.length; uvi++) {
+            var ub = unverifiedList[uvi].bindings || [];
+            for (var ubi = 0; ubi < ub.length; ubi++) {
+              if (ub[ubi].reviewerId) unverifiedReviewerIds[ub[ubi].reviewerId] = true;
+            }
+            if (unverifiedList[uvi].reviewerId) unverifiedReviewerIds[unverifiedList[uvi].reviewerId] = true;
+          }
+          lines.push('【取消勾选/移除配置（共 ' + removed.length + ' 项）】');
+          for (var r = 0; r < removed.length; r++) {
+            var rm = removed[r];
+            var rmRoute = rm.source === 'platform' ? '--route platform' : (rm.source === 'own' ? '--route own' : 'magpie');
+            var rmSpec = 'source=' + sourceBadgeText(rm.source) + ', agent=' + (rm.agent || '-') + ', route=' + rmRoute + ', model=' + rm.model;
+            var rmBindings = (rm.bindings && rm.bindings.length) ? rm.bindings : (rm.reviewerId ? [{ reviewerId: rm.reviewerId, role: 'primary', fallbackName: '' }] : []);
+            if (!rmBindings.length) {
+              lines.push('- [-移除来源] (' + rm.family + ' | ' + rmSpec + ')');
+            } else {
+              for (var rbi = 0; rbi < rmBindings.length; rbi++) {
+                var rb = rmBindings[rbi];
+                var keepOnline = Boolean(rb.reviewerId && keptReviewerIds[rb.reviewerId]);
+                var keepUnverified = Boolean(rb.reviewerId && unverifiedReviewerIds[rb.reviewerId]);
+                if (rb.role === 'fallback') {
+                  var fbTag = rb.fallbackName ? ('，备用名=' + rb.fallbackName) : '';
+                  lines.push('- [-移除备用源] @' + rb.reviewerId + '（仅删此备用来源，保留 @' + rb.reviewerId + ' 其余来源 | ' + rmSpec + fbTag + '）');
+                } else if (keepOnline) {
+                  lines.push('- [-移除主源] @' + rb.reviewerId + '（已移出主源，请将保留的备用来源提升为主源或另行确认主源 | ' + rmSpec + '）');
+                } else if (keepUnverified) {
+                  lines.push('- [-移除主源] @' + rb.reviewerId + '（已移出在线主源，但仍存在待核实备用源，请核实后再决定提升或停用 @' + rb.reviewerId + ' | ' + rmSpec + '）');
+                } else {
+                  lines.push('- [-停用助手] @' + rb.reviewerId + '（' + rm.family + ' | ' + rmSpec + '）');
+                }
+              }
+            }
+          }
+        }
+        if (unverifiedList.length) {
+          lines.push('【待核实配置（保留不动，因对应账号未登录或不在当前目录，请核实后再决定）】');
+          for (var uv = 0; uv < unverifiedList.length; uv++) {
+            var u = unverifiedList[uv];
+            var uid = formatReviewerIds(u) || u.label;
+            lines.push('- [待核实] ' + uid + '（source=' + sourceBadgeText(u.source) + ', agent=' + (u.agent || '-') + ', model=' + u.model + '）');
+          }
+        }
+
+        var summaryParts = ['共 ' + sel.length + ' 个'];
+        if (addedCount > 0) summaryParts.push('+' + addedCount + ' 新增');
+        if (removed.length > 0) summaryParts.push('-' + removed.length + ' 移除');
+        return {
+          label: (sel.length ? '按顺位更新复核池' : '移除复核配置') + '（' + summaryParts.join('，') + '）',
+          cmd: lines.join('\n')
+        };
+      }
+
+      function renderImportView() {
+        var total = importState.models.length;
+        var hasData = total > 0;
+        var cPlat = 0, cOwn = 0, cMag = 0, cEn = 0;
+        for (var i = 0; i < total; i++) {
+          if (importState.models[i].source === 'platform') cPlat++;
+          else if (importState.models[i].source === 'magpie') cMag++;
+          else cOwn++;
+          if (importState.initialEnabled[modelKey(importState.models[i])]) cEn++;
+        }
+
+        if (hasData) {
+          reviewerModeTabs.classList.remove('hidden');
+          importModelsBtn.classList.remove('hidden');
+          clearImportedBtn.classList.remove('hidden');
+          cancelImportBtn.classList.remove('hidden');
+          var enTxt = cEn > 0 ? (' · 已启用 ' + cEn) : '';
+          discoverMetaEl.innerHTML = '已导入 <strong>' + total + '</strong> 个本机模型（官方 ' + cPlat + ' · 自有 ' + cOwn + ' · Magpie ' + cMag + enTxt + '）';
+        } else {
+          reviewerModeTabs.classList.add('hidden');
+          importModelsBtn.classList.add('hidden');
+          clearImportedBtn.classList.add('hidden');
+          cancelImportBtn.classList.add('hidden');
+          importPastePanel.classList.remove('hidden');
+          importState.viewMode = 'preset';
+          discoverMetaEl.innerHTML = '① 点「探测全部模型」发给主控 → ② 把返回的 JSON 粘进下方框内确认即可按家族勾选';
+        }
+
+        setGroupPressed(reviewerModeTabs, 'data-rmode', importState.viewMode);
+        if (hasData && importState.viewMode === 'imported') {
+          importedPanel.classList.remove('hidden');
+          presetPanel.classList.add('hidden');
+        } else {
+          importedPanel.classList.add('hidden');
+          presetPanel.classList.remove('hidden');
+        }
+
+        // Multi-select source filter chips
+        var srcBtns = importFilterChips.querySelectorAll('button[data-ifilter]');
+        var activeSrcKeys = [];
+        for (var sbIdx = 0; sbIdx < srcBtns.length; sbIdx++) {
+          var fkKey = srcBtns[sbIdx].getAttribute('data-ifilter');
+          var isOn = Boolean(importState.activeSources[fkKey]);
+          srcBtns[sbIdx].setAttribute('aria-pressed', isOn ? 'true' : 'false');
+          if (isOn) activeSrcKeys.push(fkKey);
+        }
+        var hasActiveSource = activeSrcKeys.length > 0;
+        var selList = getSelectedModels();
+        var selCount = selList.length;
+
+        if (!hasActiveSource) {
+          importPickSourceHint.classList.remove('hidden');
+          importBrowserArea.classList.add('hidden');
+        } else {
+          importPickSourceHint.classList.add('hidden');
+          importBrowserArea.classList.remove('hidden');
+
+          // Collect source-filtered items first (sources union; 'enabled' intersects with selected sources if any)
+          var selectedSrcSet = newDict();
+          var hasSrcPicked = false;
+          var srcNames = ['own', 'magpie', 'platform'];
+          for (var sn = 0; sn < srcNames.length; sn++) {
+            if (importState.activeSources[srcNames[sn]]) {
+              selectedSrcSet[srcNames[sn]] = true;
+              hasSrcPicked = true;
+            }
+          }
+          var onlyEnabled = Boolean(importState.activeSources.enabled);
+          var bySource = [];
+          var famCounts = newDict();
+          var famOrder = ['OpenAI', 'Google', 'Anthropic', 'GLM', 'DeepSeek', 'MiniMax', 'Moonshot', 'Alibaba', 'xAI', 'Xiaomi', 'Cognition', 'Mistral', 'Meta', 'Cohere'];
+          for (var j = 0; j < total; j++) {
+            var item = importState.models[j];
+            var kItem = modelKey(item);
+            var okSrc = hasSrcPicked ? Boolean(selectedSrcSet[item.source]) : true;
+            var okEnabled = onlyEnabled ? Boolean(importState.initialEnabled[kItem]) : true;
+            if (okSrc && okEnabled) {
+              bySource.push(item);
+              famCounts[item.family] = (famCounts[item.family] || 0) + 1;
+            }
+          }
+          var famList = [];
+          for (var fi = 0; fi < famOrder.length; fi++) {
+            if (famCounts[famOrder[fi]]) famList.push(famOrder[fi]);
+          }
+          var allFamKeys = Object.keys(famCounts);
+          for (var fk = 0; fk < allFamKeys.length; fk++) {
+            if (famList.indexOf(allFamKeys[fk]) === -1) famList.push(allFamKeys[fk]);
+          }
+          if (importState.familyFilter !== 'all' && !famCounts[importState.familyFilter]) {
+            importState.familyFilter = 'all';
+          }
+
+          importFamilyChips.innerHTML = '';
+          var allFamBtn = document.createElement('button');
+          allFamBtn.type = 'button';
+          allFamBtn.className = 'chip-btn pill';
+          allFamBtn.setAttribute('data-ifam', 'all');
+          allFamBtn.setAttribute('aria-pressed', importState.familyFilter === 'all' ? 'true' : 'false');
+          allFamBtn.textContent = '全部 (' + bySource.length + ')';
+          importFamilyChips.appendChild(allFamBtn);
+          for (var fl = 0; fl < famList.length; fl++) {
+            var fName = famList[fl];
+            var fBtn = document.createElement('button');
+            fBtn.type = 'button';
+            fBtn.className = 'chip-btn pill';
+            fBtn.setAttribute('data-ifam', fName);
+            fBtn.setAttribute('aria-pressed', importState.familyFilter === fName ? 'true' : 'false');
+            fBtn.textContent = familyDisplayText(fName) + ' ' + famCounts[fName];
+            importFamilyChips.appendChild(fBtn);
+          }
+
+          var filtered = [];
+          for (var jf = 0; jf < bySource.length; jf++) {
+            var cand = bySource[jf];
+            if (importState.familyFilter === 'all' || cand.family === importState.familyFilter) {
+              filtered.push(cand);
+            }
+          }
+
+          importListLabel.textContent = '勾选可参与复核的模型（当前显示 ' + filtered.length + ' 个，已选 ' + selCount + ' 个）';
+
+          importedModelList.innerHTML = '';
+          if (!filtered.length) {
+            var empty = document.createElement('div');
+            empty.className = 'empty-hint';
+            empty.textContent = '当前所选来源下暂无模型，可增选其他来源。';
+            importedModelList.appendChild(empty);
+          } else {
+            for (var k = 0; k < filtered.length; k++) {
+              (function (m) {
+                var key = modelKey(m);
+                var checked = Boolean(importState.selected[key]);
+                var isEn = Boolean(importState.initialEnabled[key]);
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'model-opt';
+                btn.setAttribute('aria-pressed', checked ? 'true' : 'false');
+                btn.setAttribute('data-model-key', key);
+
+                var chk = document.createElement('span');
+                chk.className = 'model-chk';
+                chk.textContent = checked ? '✓' : '';
+
+                var info = document.createElement('span');
+                info.className = 'model-info';
+                var nameEl = document.createElement('span');
+                nameEl.className = 'model-name';
+                nameEl.textContent = m.label;
+                var idDisp = formatReviewerIds(m);
+                if (m.unverified) {
+                  var uvBadge = document.createElement('span');
+                  uvBadge.className = 'badge-unverified';
+                  uvBadge.textContent = idDisp ? ('待核实 ' + idDisp) : '待核实配置';
+                  nameEl.appendChild(uvBadge);
+                } else if (isEn && checked) {
+                  var badge = document.createElement('span');
+                  badge.className = 'badge-enabled';
+                  badge.textContent = idDisp ? ('已启用 ' + idDisp) : '已启用';
+                  nameEl.appendChild(badge);
+                } else if (isEn && !checked) {
+                  var rmBadge = document.createElement('span');
+                  rmBadge.className = 'badge-removing';
+                  rmBadge.textContent = idDisp ? ('将移除 ' + idDisp) : '将移除';
+                  nameEl.appendChild(rmBadge);
+                } else if (!isEn && checked) {
+                  var addBadge = document.createElement('span');
+                  addBadge.className = 'badge-adding';
+                  addBadge.textContent = '+ 待加入';
+                  nameEl.appendChild(addBadge);
+                }
+                var subEl = document.createElement('span');
+                subEl.className = 'model-sub';
+                subEl.textContent = sourceBadgeText(m.source) + ' · ' + m.family + (m.agent ? (' · ' + m.agent) : '') + ' · ' + m.model;
+
+                info.appendChild(nameEl);
+                info.appendChild(subEl);
+                btn.appendChild(chk);
+                btn.appendChild(info);
+
+                btn.addEventListener('click', function () {
+                  if (m.unverified) {
+                    toast('该已配置来源当前未登录或不在探测目录中，已保留待核实（不自动换源或移除）');
+                    return;
+                  }
+                  mutationEpoch++;
+                  if (importState.selected[key]) {
+                    delete importState.selected[key];
+                    var rmIdx = importState.selectedOrder.indexOf(key);
+                    if (rmIdx !== -1) importState.selectedOrder.splice(rmIdx, 1);
+                  } else {
+                    importState.selected[key] = true;
+                    if (importState.selectedOrder.indexOf(key) === -1) {
+                      importState.selectedOrder.push(key);
+                    }
+                  }
+                  saveImportedModels();
+                  renderImportView();
+                });
+                importedModelList.appendChild(btn);
+              })(filtered[k]);
+            }
+          }
+        }
+
+        // Render sortable selected reviewer pool rows
+        selectedPoolTitle.textContent = selCount > 0
+          ? ('已选复核池（' + selCount + ' 个 · 拖动或按 ↑↓ 排顺位，#1 默认首选）')
+          : '已选复核池（0 个）';
+        if (importState.initialOrder.length > 0) resetSelectionBtn.classList.remove('hidden');
+        else resetSelectionBtn.classList.add('hidden');
+        if (selCount > 0) clearSelectionBtn.classList.remove('hidden');
+        else clearSelectionBtn.classList.add('hidden');
+
+        selectedPoolChips.innerHTML = '';
+        if (!selCount) {
+          var noSel = document.createElement('span');
+          noSel.className = 'discover-meta';
+          noSel.textContent = '尚未勾选模型';
+          selectedPoolChips.appendChild(noSel);
+        } else {
+          for (var si = 0; si < selList.length; si++) {
+            (function (sm, idx) {
+              var sk = modelKey(sm);
+              var isFirst = idx === 0;
+              var row = document.createElement('div');
+              row.className = isFirst ? 'pool-item is-priority' : 'pool-item';
+              row.setAttribute('draggable', 'true');
+              row.setAttribute('data-pool-key', sk);
+
+              var grip = document.createElement('span');
+              grip.className = 'pool-grip';
+              grip.textContent = '⋮⋮';
+              grip.title = '拖动调整顺位';
+
+              var rank = document.createElement('span');
+              rank.className = 'pool-rank';
+              rank.textContent = isFirst ? '⭐ #1' : ('#' + (idx + 1));
+
+              var txtWrap = document.createElement('span');
+              txtWrap.className = 'pool-text';
+              var nm = document.createElement('span');
+              nm.className = 'pool-name';
+              nm.textContent = sm.label;
+              var sb = document.createElement('span');
+              sb.className = 'pool-sub';
+              sb.textContent = sourceBadgeText(sm.source) + ' · ' + sm.family + (sm.reviewerId ? (' · @' + sm.reviewerId) : '');
+              txtWrap.appendChild(nm);
+              txtWrap.appendChild(sb);
+
+              var ops = document.createElement('span');
+              ops.className = 'pool-ops';
+
+              var upBtn = document.createElement('button');
+              upBtn.type = 'button';
+              upBtn.className = 'pool-op-btn';
+              upBtn.title = '上移一位';
+              upBtn.textContent = '↑';
+              upBtn.disabled = idx === 0;
+              upBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                moveSelectedKey(sk, -1);
+              });
+
+              var downBtn = document.createElement('button');
+              downBtn.type = 'button';
+              downBtn.className = 'pool-op-btn';
+              downBtn.title = '下移一位';
+              downBtn.textContent = '↓';
+              downBtn.disabled = idx === selList.length - 1;
+              downBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                moveSelectedKey(sk, 1);
+              });
+
+              var rmBtn = document.createElement('button');
+              rmBtn.type = 'button';
+              rmBtn.className = 'pool-op-btn';
+              rmBtn.title = '移出复核池';
+              rmBtn.textContent = '×';
+              rmBtn.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                mutationEpoch++;
+                delete importState.selected[sk];
+                var rIdx = importState.selectedOrder.indexOf(sk);
+                if (rIdx !== -1) importState.selectedOrder.splice(rIdx, 1);
+                saveImportedModels();
+                renderImportView();
+              });
+
+              ops.appendChild(upBtn);
+              ops.appendChild(downBtn);
+              ops.appendChild(rmBtn);
+
+              row.appendChild(grip);
+              row.appendChild(rank);
+              row.appendChild(txtWrap);
+              row.appendChild(ops);
+
+              row.addEventListener('dragstart', function (ev) {
+                dragSourceKey = sk;
+                row.classList.add('dragging');
+                if (ev.dataTransfer) {
+                  ev.dataTransfer.effectAllowed = 'move';
+                  try { ev.dataTransfer.setData('text/plain', sk); } catch (e) {}
+                }
+              });
+              row.addEventListener('dragend', function () {
+                dragSourceKey = '';
+                row.classList.remove('dragging');
+                var overs = selectedPoolChips.querySelectorAll('.drag-over');
+                for (var oi = 0; oi < overs.length; oi++) overs[oi].classList.remove('drag-over');
+              });
+              row.addEventListener('dragover', function (ev) {
+                if (!dragSourceKey || dragSourceKey === sk) return;
+                ev.preventDefault();
+                if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+                row.classList.add('drag-over');
+              });
+              row.addEventListener('dragleave', function () {
+                row.classList.remove('drag-over');
+              });
+              row.addEventListener('drop', function (ev) {
+                ev.preventDefault();
+                row.classList.remove('drag-over');
+                var fromKey = dragSourceKey;
+                if (!fromKey && ev.dataTransfer) {
+                  try { fromKey = ev.dataTransfer.getData('text/plain'); } catch (e) {}
+                }
+                dragSourceKey = '';
+                reorderSelectedKeys(fromKey, sk);
+              });
+
+              selectedPoolChips.appendChild(row);
+            })(selList[si], si);
+          }
+        }
+
+        var built = buildImportedPrompt();
+        importedPromptLabel.textContent = built.label;
+        importedPromptCode.textContent = built.cmd;
+      }
+
+      function handleImportText(rawText) {
+        var res;
+        try {
+          res = parseDiscoveredPayload(rawText);
+        } catch (err) {
+          toast('导入失败：数据格式异常，已保留原列表');
+          return false;
+        }
+        if (!res || !res.ok || !res.models || !res.models.length) {
+          toast('导入失败：' + ((res && res.error) ? res.error : '请先复制主控返回的探测 JSON'));
+          return false;
+        }
+        mutationEpoch++;
+        var parsed = res.models;
+        importState.models = parsed;
+        importState.selected = newDict();
+        importState.selectedOrder = [];
+        importState.initialEnabled = newDict();
+        importState.initialOrder = [];
+        importState.defaultOrderCode = res.defaultOrderCode || [];
+        importState.defaultOrderProse = res.defaultOrderProse || [];
+        var enabledSources = 0;
+        var unverifiedSources = 0;
+        var onlineReviewerIdSet = newDict();
+        for (var i = 0; i < parsed.length; i++) {
+          if (parsed[i].enabled) {
+            var k = modelKey(parsed[i]);
+            importState.initialEnabled[k] = true;
+            if (parsed[i].unverified) {
+              unverifiedSources++;
+            } else {
+              importState.selected[k] = true;
+              importState.selectedOrder.push(k);
+              importState.initialOrder.push(k);
+              enabledSources++;
+              if (parsed[i].bindings && parsed[i].bindings.length) {
+                for (var bi = 0; bi < parsed[i].bindings.length; bi++) {
+                  if (parsed[i].bindings[bi].reviewerId) onlineReviewerIdSet[parsed[i].bindings[bi].reviewerId] = true;
+                }
+              } else if (parsed[i].reviewerId) {
+                onlineReviewerIdSet[parsed[i].reviewerId] = true;
+              }
+            }
+          }
+        }
+        var revCount = Object.keys(onlineReviewerIdSet).length;
+        importState.activeSources = newDict();
+        importState.familyFilter = 'all';
+        importState.viewMode = 'imported';
+        var syncSavedOk = saveImportedModels(function () {
+          toast('已导入 ' + parsed.length + ' 条模型，但宿主与本地缓存写入均失败（仅本页生效）');
+        });
+        if (importPasteBox) importPasteBox.textContent = '';
+        if (importPastePanel) importPastePanel.classList.add('hidden');
+        renderImportView();
+        var extra = '';
+        if (enabledSources > 0) {
+          extra = revCount > 0
+            ? ('（已自动勾好 ' + revCount + ' 位复核助手、共 ' + enabledSources + ' 条在线来源' + (unverifiedSources > 0 ? ('，另有 ' + unverifiedSources + ' 条待核实保留不动') : '') + '）')
+            : ('（已自动勾好 ' + enabledSources + ' 条已启用来源）');
+        } else if (unverifiedSources > 0) {
+          extra = '（检测到 ' + unverifiedSources + ' 条待核实配置，已保留不动）';
+        } else {
+          extra = '，点选上方来源展开勾选';
+        }
+        if (syncSavedOk) toast('已导入 ' + parsed.length + ' 条模型记录' + extra);
+        return true;
+      }
+
+      discoverAllBtn.addEventListener('click', function () {
+        fillComposerOrCopy(DISCOVER_ALL_CMD, '探测全部可用模型');
+      });
+
+      importModelsBtn.addEventListener('click', function () {
+        var willOpen = importPastePanel.classList.contains('hidden');
+        if (willOpen) {
+          importPastePanel.classList.remove('hidden');
+          if (importPasteBox) importPasteBox.focus();
+        } else {
+          importPastePanel.classList.add('hidden');
+        }
+      });
+
+      confirmImportBtn.addEventListener('click', function () {
+        var raw = importPasteBox ? importPasteBox.textContent : '';
+        if (!raw || !raw.trim()) {
+          toast('请先在上方框内粘贴主控返回的模型 JSON');
+          if (importPasteBox) importPasteBox.focus();
+          return;
+        }
+        handleImportText(raw);
+      });
+
+      readClipImportBtn.addEventListener('click', function () {
+        var reqEpoch = ++clipReadEpoch;
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          try {
+            Promise.resolve(navigator.clipboard.readText()).then(function (txt) {
+              if (reqEpoch !== clipReadEpoch) return; // Discarded after clear/cancel/new read
+              if (!txt || !txt.trim()) {
+                toast('剪贴板为空，请先复制主控返回的 JSON');
+                return;
+              }
+              if (importPasteBox) importPasteBox.textContent = txt;
+              toast('已填入粘贴框，请点「确认导入」');
+            }).catch(function () {
+              if (reqEpoch !== clipReadEpoch) return;
+              toast('请直接点击上方粘贴框按 Ctrl+V 或右键粘贴');
+              if (importPasteBox) importPasteBox.focus();
+            });
+          } catch (e) {
+            toast('请直接点击上方粘贴框按 Ctrl+V 或右键粘贴');
+            if (importPasteBox) importPasteBox.focus();
+          }
+        } else {
+          toast('请直接点击上方粘贴框按 Ctrl+V 或右键粘贴');
+          if (importPasteBox) importPasteBox.focus();
+        }
+      });
+
+      cancelImportBtn.addEventListener('click', function () {
+        clipReadEpoch++;
+        if (importPasteBox) importPasteBox.textContent = '';
+        importPastePanel.classList.add('hidden');
+      });
+
+      if (importPasteBox) {
+        importPasteBox.addEventListener('paste', function (ev) {
+          var cd = ev.clipboardData || window.clipboardData;
+          if (!cd || !cd.getData) return;
+          var txt = cd.getData('text/plain') || cd.getData('text');
+          if (typeof txt === 'string') {
+            ev.preventDefault();
+            importPasteBox.textContent = txt;
+          }
+        });
+        importPasteBox.addEventListener('drop', function (ev) {
+          if (dragSourceKey) return;
+          ev.preventDefault();
+          var dt = ev.dataTransfer;
+          if (!dt || !dt.getData) return;
+          var txt = dt.getData('text/plain') || '';
+          if (txt) importPasteBox.textContent = txt;
+        });
+        importPasteBox.addEventListener('keydown', function (ev) {
+          if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+            ev.preventDefault();
+            confirmImportBtn.click();
+          }
+        });
+      }
+
+      clearImportedBtn.addEventListener('click', function () {
+        mutationEpoch++;
+        clipReadEpoch++;
+        importState.models = [];
+        importState.selected = newDict();
+        importState.selectedOrder = [];
+        importState.initialEnabled = newDict();
+        importState.initialOrder = [];
+        importState.activeSources = newDict();
+        importState.defaultOrderCode = [];
+        importState.defaultOrderProse = [];
+        importState.familyFilter = 'all';
+        importState.viewMode = 'preset';
+        if (importPasteBox) importPasteBox.textContent = '';
+        if (importFamilyChips) importFamilyChips.innerHTML = '';
+        if (importListLabel) importListLabel.textContent = '勾选可参与复核的模型（已启用的默认自动勾好）';
+        if (importedModelList) importedModelList.innerHTML = '';
+        if (selectedPoolChips) selectedPoolChips.innerHTML = '';
+        var failedBoth = false;
+        clearSavedModels(function () {
+          failedBoth = true;
+          toast('已清空当前页，但宿主与本地缓存均写入失败（重开可能恢复旧名单）');
+        });
+        renderImportView();
+        if (!failedBoth) toast('已清空导入的模型列表');
+      });
+
+      resetSelectionBtn.addEventListener('click', function () {
+        mutationEpoch++;
+        importState.selected = newDict();
+        importState.selectedOrder = [];
+        var unverifiedMap = newDict();
+        for (var u = 0; u < importState.models.length; u++) {
+          if (importState.models[u].unverified) unverifiedMap[modelKey(importState.models[u])] = true;
+        }
+        // Strictly restore only verified online initialOrder (never resurrect unverified items)
+        for (var i = 0; i < importState.initialOrder.length; i++) {
+          var k = importState.initialOrder[i];
+          if (importState.initialEnabled[k] && !unverifiedMap[k]) {
+            importState.selected[k] = true;
+            importState.selectedOrder.push(k);
+          }
+        }
+        var resetSavedOk = saveImportedModels(function () {
+          toast('已恢复当前页顺位，但宿主与本地缓存写入均失败（仅本页生效）');
+        });
+        renderImportView();
+        if (resetSavedOk) toast('已恢复为本机当前启用的复核助手顺位');
+      });
+
+      clearSelectionBtn.addEventListener('click', function () {
+        mutationEpoch++;
+        importState.selected = newDict();
+        importState.selectedOrder = [];
+        var clearSelOk = saveImportedModels(function () {
+          toast('已清空当前页勾选，但宿主与本地缓存写入均失败（仅本页生效）');
+        });
+        renderImportView();
+        if (clearSelOk) toast('已清空当前勾选');
+      });
+
+      document.addEventListener('paste', function (ev) {
+        if (importPasteBox && (ev.target === importPasteBox || importPasteBox.contains(ev.target))) {
+          return;
+        }
+        var cd = ev.clipboardData || window.clipboardData;
+        if (!cd || !cd.getData) return;
+        var txt = cd.getData('text');
+        if (!txt) return;
+        if (txt.indexOf('{') !== -1 || txt.indexOf('[') !== -1) {
+          importPastePanel.classList.remove('hidden');
+          if (importPasteBox) importPasteBox.textContent = txt;
+          ev.preventDefault();
+          toast('已粘贴到导入框，请点「确认导入」');
+        }
+      });
+
+      reviewerModeTabs.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-rmode]');
+        if (!btn) return;
+        importState.viewMode = btn.getAttribute('data-rmode');
+        renderImportView();
+      });
+
+      importFilterChips.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-ifilter]');
+        if (!btn) return;
+        mutationEpoch++;
+        var srcKey = btn.getAttribute('data-ifilter');
+        if (importState.activeSources[srcKey]) {
+          delete importState.activeSources[srcKey];
+        } else {
+          importState.activeSources[srcKey] = true;
+        }
+        saveImportedModels();
+        renderImportView();
+      });
+
+      importFamilyChips.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-ifam]');
+        if (!btn) return;
+        importState.familyFilter = btn.getAttribute('data-ifam');
+        renderImportView();
+      });
+
+      copyImportedBtn.addEventListener('click', function () {
+        if (!getSelectedModels().length && !getRemovedEnabledModels().length) {
+          toast('请先勾选模型或取消某个已启用模型');
+          return;
+        }
+        var built = buildImportedPrompt();
+        copyText(built.cmd, built.label);
+      });
+
+      fillImportedBtn.addEventListener('click', function () {
+        if (!getSelectedModels().length && !getRemovedEnabledModels().length) {
+          toast('请先勾选模型或取消某个已启用模型');
+          return;
+        }
+        var built = buildImportedPrompt();
+        fillComposerOrCopy(built.cmd, built.label);
+      });
+
+      renderImportView();
+      loadSavedModels();
     })();
   </script>
 </body>
