@@ -1,7 +1,7 @@
 {
   "name": "multi-agent-project",
-  "version": "0.1.3",
-  "description": "Multi-agent Markdown project viewer and /multi-agent-project (v0.6.0) skill bundle for Mira (v0.1.3). The UI pages only request artifact:read to render AGENTS.md, ROOT_AGENTS.md, and 任务卡_README.md and draft prompts for your orchestrator. Note: the bundled skill also includes optional local Python scripts under assets/mirasim/ that, when explicitly run on your computer, call local mirasim ui-cli to open/manage/delete or archive child sessions and read/write state under ~/.mirasim/ (path overridable via CLI flags).",
+  "version": "0.1.4",
+  "description": "Multi-agent Markdown project viewer and /multi-agent-project (v0.6.1) skill bundle for Mira (v0.1.4). The UI pages only request artifact:read to render AGENTS.md, ROOT_AGENTS.md, and 任务卡_README.md and draft prompts for your orchestrator. Note: the bundled skill includes 11 optional local Python stdlib scripts (7 core scripts for project files plus cloud_drop.py reading/moving user-specified synced drop-box ZIPs and recording applied_ledger.jsonl, and 4 optional scripts under assets/mirasim/ that call local mirasim ui-cli to open/manage/delete or archive child sessions and read/write state under ~/.mirasim/ when explicitly run; paths overridable via CLI flags).",
   "author": {
     "name": "aduhappy",
     "url": "https://github.com/aduhappy"
@@ -24,24 +24,24 @@
       "category": "productivity",
       "displayName": "Multi-Agent Workbench",
       "displayNameZh": "多 Agent 协同工作台",
-      "descriptionZh": "面向 Mira 的多 Agent 项目总览页面与 /multi-agent-project（v0.6.0）技能包（v0.1.3）。插件 UI 页面本身只申请 artifact:read，用来查看 AGENTS.md、ROOT_AGENTS.md、任务卡_README.md（支持折叠归档与分卷决策表）并在右栏拼装常用指令、选配复核模型。注意：随包还带有可选的本机 Python 脚本（assets/mirasim/），在你或主控主动运行时，会调用本机 mirasim ui-cli 拉起新窗口、发起复核、归档或删除子会话，并默认读写 ~/.mirasim/ 下的配置、账本与锁文件（均可通过参数改路径）。",
+      "descriptionZh": "面向 Mira 的多 Agent 项目总览页面与 /multi-agent-project（v0.6.1）技能包（v0.1.4）。插件 UI 页面本身只申请 artifact:read，用来查看 AGENTS.md、ROOT_AGENTS.md、任务卡_README.md（支持折叠归档与分卷决策表）并在右栏拼装常用指令、选配复核模型。注意：随包共附带 11 个本机 Python 标准库脚本——其中 7 个通用核心脚本操作当前项目目录（新增 cloud_drop.py 在你显式传入外部同步日期目录或收件箱参数时会读取/搬移对应 ZIP 包并写入 applied_ledger.jsonl、按需清理空日期目录与已收口旧包）；另 4 个可选脚本位于 assets/mirasim/，在你或主控主动运行时会调用本机 mirasim ui-cli 拉起新窗口、发起复核、归档或删除子会话，并默认读写 ~/.mirasim/ 下的配置、账本与锁文件（均可通过参数改路径）。",
       "icon": "pro.mira/icon.png",
       "cover": "pro.mira/cover.png",
       "screenshots": [
         {
           "src": "pro.mira/screenshots/shot-1-agents.png",
-          "caption": "AGENTS.md viewer (v0.1.3): collapsible health checks, task progress, §4 Kanban with v0.6.0 folded archive support, and filterable or split §3.5 Decision Registry",
-          "captionZh": "AGENTS.md 总览页（v0.1.3）：折叠体检条、任务进度、支持 v0.6.0 折叠归档的 §4 看板，以及可筛选和分卷查看的 §3.5 决策表"
+          "caption": "AGENTS.md viewer (v0.1.4): collapsible health checks, task progress, §4 Kanban with v0.6.x folded archive support, and filterable or split §3.5 Decision Registry",
+          "captionZh": "AGENTS.md 总览页（v0.1.4）：折叠体检条、任务进度、支持 v0.6.x 折叠归档的 §4 看板，以及可筛选和分卷查看的 §3.5 决策表"
         },
         {
           "src": "pro.mira/screenshots/shot-2-cards.png",
           "caption": "Task Card Index (任务卡_README.md): status counts, progress bar, folded archive row support, status filters, copyable prompts, and links to native Task Cards",
-          "captionZh": "任务卡_README.md 索引页：状态统计与进度条、兼容 v0.6.0 折叠归档行、按状态筛选、复制指令与跳转原任务卡"
+          "captionZh": "任务卡_README.md 索引页：状态统计与进度条、兼容 v0.6.x 折叠归档行、按状态筛选、复制指令与跳转原任务卡"
         },
         {
           "src": "pro.mira/screenshots/shot-3-app.png",
-          "caption": "Right-bar assistant (v0.1.3, bundled v0.6.0): 2 main cards (Project Quickstart & Reviewer Model Selector for Mira platform / own account / Magpie) plus 2 collapsed drawers (3 Daily Prompts & /mu check)",
-          "captionZh": "右栏助手（v0.1.3 · 随包 v0.6.0）：2 张常用卡片（项目起步 + 三来源复核模型选配）和 2 个折叠抽屉（日常 3 句、/mu 排查）"
+          "caption": "Right-bar assistant (v0.1.4, bundled v0.6.1): 2 main cards (Project Quickstart & Reviewer Model Selector for Mira platform / own account / Magpie) plus 2 collapsed drawers (3 Daily Prompts & /mu check)",
+          "captionZh": "右栏助手（v0.1.4 · 随包 v0.6.1）：2 张常用卡片（项目起步 + 三来源复核模型选配）和 2 个折叠抽屉（日常 3 句、/mu 排查）"
         }
       ],
       "permissions": [

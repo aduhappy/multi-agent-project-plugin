@@ -2,11 +2,11 @@
 
 [English](README.md) | 简体中文
 
-这是一个给 **Mira** 用的多 Agent 项目总览插件，随包带上 `/multi-agent-project`（`v0.6.0`）技能（当前插件版本 `v0.1.3`）。
+这是一个给 **Mira** 用的多 Agent 项目总览插件，随包带上 `/multi-agent-project`（`v0.6.1`）技能（当前插件版本 `v0.1.4`）。
 
 先把边界说清楚：
 - **插件页面本身是只读的**（只申请 `artifact:read`），负责把 `AGENTS.md`、`ROOT_AGENTS.md`、`任务卡_README.md` 渲染成好读的看板，并在右栏帮你拼装发给主控的常用指令。
-- **随包附带的本机 Python 脚本会读写文件、调用本机 CLI**：通用校验脚本只操作当前项目目录；`assets/mirasim/` 里的 4 个可选脚本在你或主控主动调用时，会通过本机 `mirasim ui-cli` 开新窗口、发复核、删或归档子会话，并默认读写 `~/.mirasim/` 下的配置、账本与锁文件。详细行为见下文「权限与安全说明」。
+- **随包附带的 11 个本机 Python 脚本会读写文件、调用本机 CLI**：7 个通用核心脚本操作当前项目目录（其中 `cloud_drop.py` 在显式传入外部同步日期目录或收件箱参数时会读取/搬移对应投递 `.zip` 包并记录台账）；`assets/mirasim/` 里的 4 个可选脚本在你或主控主动调用时，会通过本机 `mirasim ui-cli` 开新窗口、发复核、删或归档子会话，并默认读写 `~/.mirasim/` 下的配置、账本与锁文件。详细行为见下文「权限与安全说明」。
 
 ![多 Agent 协同工作台封面](pro.mira/cover.png)
 
@@ -24,16 +24,21 @@
 
 ---
 
-## `v0.1.3` 改动与功能
+## `v0.1.4` 改动与功能
 
-- **补全权限与随包脚本透明说明（`v0.1.3`）**：在 `plugin.json` 和中英文 README 里把随包 10 个本机脚本（尤其是 `assets/mirasim/` 4 个可选脚本）的行为、本机 `mirasim ui-cli` 调用、`--apply` 清理风险以及 `~/.mirasim/` 下的文件用途一次写清。
-- **随包同步 `/multi-agent-project` `v0.6.0`（39 个实体文件，0 符号链接）**：包含 14 个内置模型家族、工作区自定义家族 `custom_families`（`handoff_config.json`）、百卡级归档分层（`--recent-closed` / `--split-decisions`）和可选的 `assets/mirasim/` 自动化脚本。
-- **总览页支持折叠归档与分卷决策表**：`viewer.html` 与 `functions.js` 能直接解析 `AGENTS.md` §4 和 `任务卡_README.md` 里的 `--recent-closed` 折叠汇总行（不会把汇总行算成假任务卡），也支持 `§3.5` 的 `--split-decisions` 分卷索引与 `--archive-decisions` 归档表。
-- **右栏助手（2 张主卡 + 2 个折叠抽屉）**：
-  - **卡片 1「🚀 项目起步」**：按「新建项目（空白目录 / 参考老项目）」「老项目接入」「升级到 v0.6.0」生成 1 句启动词，支持一键填入主控输入框（`window.space.ui.fillComposer`）或复制。
-  - **卡片 2「🎯 复核模型与来源」**：支持先让主控探测本机可用模型和已启用复核助手，粘贴导入后按来源（自己账号 / Magpie / Mira 官方 / 仅已启用）和模型家族筛选，再把选中的模型放进可拖拽排序的复核池生成差异同步指令；不导入时也能直接用预设按钮。
-  - **2 个默认折叠抽屉**：「💬 日常 3 句」（拆卡派发、跨家族复核与切备用模型、收口清理子会话）和「⚡ `/mu` 自检与速查」（`/mu` 排查补装、四角色分工与状态流转）。
-- **窄屏适配**：已在 `280px` 到 `1280px` 视口下验证，右栏窄窗下不出现横向溢出或按钮裁切。
+- **随包同步 `/multi-agent-project` `v0.6.1`（41 个实体文件，0 符号链接）**：
+  - 新增第 7 个通用核心脚本 `assets/cloud_drop.py` 与云盘协同规范 `references/gemini_drive_bridge.md`，支持 Google Drive 云端沙箱（如网页版任务模式）单包投递与本地冲突检测合入（`pack`/`status`/`apply`/`purge`/`inbox`）及 `A019` 巡检；
+  - 落地入口与状态文件防膨胀改造：`STATUS.md` 双阈滑窗归档（默认目标最新 5 段 / `15,000 B`、保底 2 段、OS 内核协同锁与崩溃恢复）、`A003` 线级软/硬分级体积门控、以及 `sync_board.py --auto-archive`；
+  - 合入 5 项实机缺陷修复与派审韧性增强（单趟 CommonMark 围栏/HTML 词法器、多轮前缀复核行、`manage_sessions.py` 新协议兼容与并发提速、`trigger_review.py` 轮次锁归属校验与恢复命令建议）。
+- **补全 `cloud_drop.py` 权限透明说明与网页版技能包下载指引**：在 `plugin.json` 与双语 README 中完整披露全部 11 个本机脚本的读写范围，并附上上游 GitHub Release `v0.6.1` 的洁净网页版技能包直链。
+- **修复纯黑 / 深色模式显示问题并保持窄屏兼容**：移除右栏「复核模型与来源」卡片与导入区的硬编码浅白渐变/底色，统一改用宿主主题语义变量并提升暗色徽章与 Toast 对比度；`280px–1280px` 视口实测零横向溢出。
+
+### 网页版 Gemini / 云端沙箱配套技能包（可选独立下载）
+
+如果你同时在 **Gemini Web（任务模式）** 或其他云端沙箱里通过 Google Drive 与本地 Mira 工作区协作，可直接从上游技能仓 GitHub Release 下载已剥离本机扩展的洁净网页版技能包（**不打包进本 Mira 插件，按需单独下载**）：
+
+- **Release 页面**：[`aduhappy/multi-agent-project-skill` `v0.6.1`](https://github.com/aduhappy/multi-agent-project-skill/releases/tag/v0.6.1)
+- **直接下载**：[`multi-agent-project-gemini-web.zip`](https://github.com/aduhappy/multi-agent-project-skill/releases/download/v0.6.1/multi-agent-project-gemini-web.zip)（32 个纯通用文件，已剔除本机 `assets/mirasim/` 与测试目录）
 
 ---
 
@@ -57,7 +62,7 @@
 | **项目总览查看器** | `AGENTS.md` / `ROOT_AGENTS.md` / `任务卡_README.md` | **AGENTS.md**：顶部体检条（`H004/H008/A001/A003/A013/A014`）与源码切换（`Mod+Shift+M`）、进度条、TL;DR 阻塞提醒、兼容折叠归档的 §4 看板、可筛选和分卷查看的 §3.5 决策表、§3 快照与 §5 铁律。<br>**ROOT_AGENTS.md**：多线课题导航表，一键跳各线入口。<br>**任务卡_README.md**：状态统计、折叠归档行支持、按状态筛选、复制指令与跳转原任务卡。 |
 | **总览体检动作** | 三类文件顶部动作条 | **项目总览统计与体检（`summarizeOverview`）**：在沙箱内统计任务完成率、阻塞项和体检结果，不改文件。 |
 | **右栏协同助手** | Mira 右侧应用栏 | 2 张交互卡（项目起步 + 复核模型与来源选配）+ 2 个折叠抽屉（日常 3 句、`/mu` 排查），支持一键填入主控输入框。 |
-| **内置技能** | 对话 `/` 菜单 | 随包安装 `/multi-agent-project` `v0.6.0`（39 个实体文件），含逐题对齐协议、模板、通用校验脚本与可选 Mirasim 脚本。 |
+| **内置技能** | 对话 `/` 菜单 | 随包安装 `/multi-agent-project` `v0.6.1`（41 个实体文件），含逐题对齐协议、模板、7 个通用核心脚本（含云盘单包协同）与 4 个可选 Mirasim 脚本。 |
 
 ---
 
@@ -73,9 +78,11 @@
 
 ### 2. 随包本机 Python 脚本（在你或主控显式运行时于本机执行）
 
-随包 `skills/multi-agent-project/assets/` 内含 10 个 Python 标准库脚本，位于 Mira 沙箱之外，仅在你或主控明确运行时执行：
+随包 `skills/multi-agent-project/assets/` 内含 11 个 Python 标准库脚本，位于 Mira 沙箱之外，仅在你或主控明确运行时执行：
 
-- **6 个通用核心脚本**（`handoff_lib.py`、`check_handoff.py`、`sync_board.py`、`archive_status.py`、`upgrade.py`、`fingerprint.py`）：只读写当前项目目录里的 Markdown 文档、脚本和可选 `handoff_config.json`，不调用 `mirasim ui-cli`，不碰 `~/.mirasim/`。
+- **7 个通用核心脚本**（`handoff_lib.py`、`check_handoff.py`、`sync_board.py`、`archive_status.py`、`upgrade.py`、`fingerprint.py`、`cloud_drop.py`）：均不调用 `mirasim ui-cli`，不碰 `~/.mirasim/`。
+  - 前 6 个脚本只读写当前项目目录里的 Markdown 文档、脚本和可选 `handoff_config.json`。
+  - **`cloud_drop.py`**（`v0.6.1` 新增）：用于将云端沙箱打包的 `.zip` 投递包合入本地工作区。默认读取项目内 `文档/_云端投递/`；当你显式传入 `--drop <外部日期目录>`（或 `inbox` 使用 `--inbox` / 环境变量 `MAP_CLOUD_INBOX` / `handoff_config.json` 中的 `cloud_inbox_dir`）时会读取对应同步目录。`apply` 检测到基线或并发冲突即停止写盘；落盘与同步复检后默认将已合入的原 `.zip` 搬进项目 `<cloud_drop_dir>/_已合入/`（可用 `--keep-zip` / `--no-archive` 跳过）并写入 `applied_ledger.jsonl` 防重放，搬空外部 `YYYY-MM-DD` 日期目录后自动删除该空日期目录；`purge` 默认只读预览，仅显式加 `--apply` 时清理已收口/作废卡的归档旧包并永久保留台账。
 - **4 个可选 Mirasim 自动化脚本**（`assets/mirasim/`，不部署就完全不运行）：
   - **`dispatch_executor.py`**：调用本机 `mirasim ui-cli` 启动新的智能体会话窗口；支持 `--swarm` 启用原生 Swarm，以及在用户预先授权轮次或截止时间（`--max-rework-rounds` / `--rework-until`）后通过 `--auto-rework` 自动开干净返修新窗。首派强制走两阶段确认（`--dry-run` 生成 `nonce` → 用户确认后 `--confirm-nonce` 执行）。
   - **`trigger_review.py`**：调用本机 `mirasim ui-cli`（或在 `--mode mcp-lock` 下输出受锁参数给主控）启动新的跨家族复核窗口或频道线程，支持限流切备用源（`--fallback-source`）、换复核助手（`--next-reviewer`）和零上下文复验（`--reverify`）。
@@ -100,7 +107,7 @@
 
 ## 截图预览
 
-| `AGENTS.md` 总览页（支持 `v0.6.0` 归档与分卷） | `任务卡_README.md` 状态筛选 | 右栏协同助手（`v0.1.3`） |
+| `AGENTS.md` 总览页（支持 `v0.6.x` 归档与分卷） | `任务卡_README.md` 状态筛选 | 右栏协同助手（`v0.1.4`） |
 |---|---|---|
 | ![AGENTS 总览](pro.mira/screenshots/shot-1-agents.png) | ![任务卡索引](pro.mira/screenshots/shot-2-cards.png) | ![右栏助手](pro.mira/screenshots/shot-3-app.png) |
 

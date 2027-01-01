@@ -22,6 +22,13 @@
       --sans: var(--font-sans, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif);
       --mono: var(--font-mono, "Cascadia Code", "JetBrains Mono", Consolas, monospace);
     }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --danger: var(--destructive, #f87171);
+      }
+    }
     * { box-sizing: border-box; }
     html, body {
       margin: 0; padding: 0; height: 100%;
@@ -100,7 +107,7 @@
     }
     .toast-banner {
       position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%) translateY(12px);
-      background: #0f172a; color: #f8fafc; padding: 7px 14px; border-radius: 999px;
+      background: var(--fg); color: var(--bg); border: 1px solid var(--line); padding: 7px 14px; border-radius: 999px;
       font-size: 12px; font-weight: 600; box-shadow: 0 8px 24px rgba(15,23,42,.24);
       opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease;
       max-width: calc(100vw - 24px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

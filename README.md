@@ -2,11 +2,11 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A Mira plugin (`v0.1.3`) that pairs read-only Markdown overview pages with the bundled `/multi-agent-project` (`v0.6.0`) skill.
+A Mira plugin (`v0.1.4`) that pairs read-only Markdown overview pages with the bundled `/multi-agent-project` (`v0.6.1`) skill.
 
 To be clear about boundaries up front:
 - **The plugin UI itself is read-only** (`artifact:read` only). It renders `AGENTS.md`, `ROOT_AGENTS.md`, and `任务卡_README.md` inside Mira's sandbox and helps you draft prompts in the right bar.
-- **The bundled skill includes local Python scripts that run outside Mira's sandbox when you or your orchestrator invoke them.** The 6 core scripts only touch files inside your project directory; the 4 optional Mirasim scripts under `assets/mirasim/` call local `mirasim ui-cli` (to launch new sessions, trigger reviews, or delete/archive child sessions) and read/write local state under `~/.mirasim/` by default. See **Permissions & Security** below for exact paths and risks.
+- **The bundled skill includes 11 local Python scripts that run outside Mira's sandbox when you or your orchestrator invoke them.** The 7 core scripts operate on your project directory (with `cloud_drop.py` also reading/moving user-specified synced drop-box ZIPs when passed `--drop` / `--inbox`); the 4 optional Mirasim scripts under `assets/mirasim/` call local `mirasim ui-cli` (to launch new sessions, trigger reviews, or delete/archive child sessions) and read/write local state under `~/.mirasim/` by default. See **Permissions & Security** below for exact paths and risks.
 
 ![Multi-Agent Workbench Cover](pro.mira/cover.png)
 
@@ -18,16 +18,21 @@ When project state lives only in one AI client's chat history, switching models 
 - **No silent automation from the UI**: You and your orchestrator stay in charge of creating cards, approving dispatches, running cross-family reviews, and closing tasks.
 - **Your repo stays self-contained**: Uninstalling this plugin leaves every project file, decision record, and task card intact on disk.
 
-## What's New in `v0.1.3`
+## What's New in `v0.1.4`
 
-- **Full Disclosure of Bundled Scripts & Local State (`v0.1.3`)**: Updated `plugin.json` and both READMEs to clearly distinguish read-only UI pages from the 10 bundled local scripts, including exact `mirasim ui-cli` actions, `--apply` session deletion risks, and every file under `~/.mirasim/`.
-- **Bundled `/multi-agent-project` `v0.6.0` Skill (39 Real Files, Zero Symlinks)**: Includes 14 built-in model families, workspace `custom_families` (`handoff_config.json`), large-project archive tiering (`--recent-closed`, `--split-decisions`), and the optional `assets/mirasim/` scripts.
-- **Folded Archive & Split Decision Viewer Support**: `viewer.html` and `functions.js` parse `--recent-closed` folded archive summaries in `AGENTS.md` §4 and `任务卡_README.md` (without creating fake task cards) and `--split-decisions` / `--archive-decisions` tables in `§3.5`.
-- **Right-Bar Assistant (`app.html`)**:
-  - **Card 1 — Project Quickstart**: Pick New Project (Empty Directory / Reference Existing), Existing Project Adoption, or Upgrade to `v0.6.0` to draft a 1-sentence `/multi-agent-project` prompt with Fill Composer (`window.space.ui.fillComposer`) and Copy buttons.
-  - **Card 2 — Reviewer Model & Source Selector**: Discover local models and active reviewers, paste-import via a zero-form box, filter by source (Own Account / Magpie / Mira Platform / Enabled Only) and model family, drag-or-reorder the reviewer pool (`#1` default priority), and generate a diff sync command (with a pure-button preset fallback when empty).
-  - **2 Collapsed Drawers**: `3 Daily Prompts` (dispatch, cross-family review + rate-limit fallback, close-out cleanup) and `/mu Self-Check & Quick Reference`.
-- **Narrow-Pane Layout**: Verified from `280px` to `1280px` with no horizontal overflow or clipped buttons.
+- **Bundled `/multi-agent-project` `v0.6.1` Skill (41 Real Files, Zero Symlinks)**:
+  - Adds the 7th core stdlib script `assets/cloud_drop.py` and `references/gemini_drive_bridge.md` for Google Drive / cloud-sandbox single-ZIP handoffs (`pack` / `status` / `apply` / `purge` / `inbox`) plus `A019` checks.
+  - Adds anti-bloat sliding-window archiving for `STATUS.md` (default target: latest 5 entries / `15,000 B`, minimum 2 kept, OS-level file locking & crash recovery), graded `A003` closeout size checks, and `sync_board.py --auto-archive`.
+  - Includes hardened single-pass Markdown fence/HTML parsing, multi-round prefixed reviewer lines, and `manage_sessions.py` / `trigger_review.py` reliability fixes.
+- **Updated Disclosure & Gemini Web Bundle Link**: Documents all 11 bundled local scripts (including `cloud_drop.py`) in `plugin.json` and both READMEs, and links directly to the standalone Gemini Web skill bundle on the upstream `v0.6.1` GitHub Release.
+- **Fixed OLED / Dark-Mode Contrast & Narrow-Pane Layout**: Removed hardcoded light-gradient and translucent-white backgrounds in the right-bar Reviewer card and import bar, switched badges/toasts to theme CSS variables for crisp dark-mode contrast, and kept `280px–1280px` zero-overflow layout.
+
+### Optional Gemini Web / Cloud Sandbox Skill Bundle
+
+If you also collaborate via **Gemini Web (Task Mode)** or another cloud sandbox over Google Drive, download the clean web-only bundle directly from the upstream GitHub Release (**not bundled inside this Mira plugin**):
+
+- **Release Page**: [`aduhappy/multi-agent-project-skill` `v0.6.1`](https://github.com/aduhappy/multi-agent-project-skill/releases/tag/v0.6.1)
+- **Direct Download**: [`multi-agent-project-gemini-web.zip`](https://github.com/aduhappy/multi-agent-project-skill/releases/download/v0.6.1/multi-agent-project-gemini-web.zip) (32 generic files, stripped of local-only `assets/mirasim/` and test files)
 
 ## Quickstart
 
@@ -39,7 +44,7 @@ When project state lives only in one AI client's chat history, switching models 
 
 ## Screenshots
 
-| `AGENTS.md` Overview (`v0.6.0` Folded & Split Support) | `任务卡_README.md` Status Filter | Right-Bar Assistant (`v0.1.3`) |
+| `AGENTS.md` Overview (`v0.6.x` Folded & Split Support) | `任务卡_README.md` Status Filter | Right-Bar Assistant (`v0.1.4`) |
 |---|---|---|
 | ![AGENTS.md Overview](pro.mira/screenshots/shot-1-agents.png) | ![Task Card Index](pro.mira/screenshots/shot-2-cards.png) | ![Quickstart App](pro.mira/screenshots/shot-3-app.png) |
 
@@ -55,9 +60,11 @@ The **plugin UI pages** and the **bundled local Python scripts** operate in diff
 
 ### 2. Bundled Local Python Scripts (Run Outside Mira's Sandbox Only When Invoked)
 
-The bundled skill (`skills/multi-agent-project/assets/`) ships 10 standard-library Python scripts that run on your machine only when you or your orchestrator explicitly execute them:
+The bundled skill (`skills/multi-agent-project/assets/`) ships 11 standard-library Python scripts that run on your machine only when you or your orchestrator explicitly execute them:
 
-- **6 Core Project Scripts** (`handoff_lib.py`, `check_handoff.py`, `sync_board.py`, `archive_status.py`, `upgrade.py`, `fingerprint.py`): Read and update only files inside your project directory (Markdown docs, scripts, optional `handoff_config.json`). They never call `mirasim ui-cli` or touch `~/.mirasim/`.
+- **7 Core Project Scripts** (`handoff_lib.py`, `check_handoff.py`, `sync_board.py`, `archive_status.py`, `upgrade.py`, `fingerprint.py`, `cloud_drop.py`): Never call `mirasim ui-cli` or touch `~/.mirasim/`.
+  - The first 6 scripts read and update only files inside your project directory (Markdown docs, scripts, optional `handoff_config.json`).
+  - **`cloud_drop.py`** (new in `v0.6.1`): Merges cloud-sandbox `.zip` drops into a local workspace. Defaults to in-repo `文档/_云端投递/`, or reads a user-specified external synced directory when given `--drop` / `--inbox` (`MAP_CLOUD_INBOX` / `cloud_inbox_dir`). `apply` stops on baseline or concurrent conflicts, moves merged ZIPs into `<cloud_drop_dir>/_已合入/` by default (`--keep-zip` / `--no-archive` skips moving), writes `applied_ledger.jsonl` against replays, and removes an emptied external `YYYY-MM-DD` date directory; `purge` previews read-only by default and only removes closed/voided card ZIPs on `--apply` while keeping the ledger.
 - **4 Optional Mirasim Scripts** (`assets/mirasim/`, unused unless you deploy or run them):
   - **`dispatch_executor.py`**: Calls local `mirasim ui-cli` to start new agent session windows; supports `/swarm` (`--swarm`) and automatic rework launches (`--auto-rework`) strictly within explicit user-authorized round limits or deadlines (`--max-rework-rounds` / `--rework-until`). Initial dispatches require a two-step confirmation (`--dry-run` creates a `nonce`, `--confirm-nonce` consumes it).
   - **`trigger_review.py`**: Calls local `mirasim ui-cli` (or emits a locked MCP payload in `--mode mcp-lock`) to open a fresh cross-family review session or post in a channel thread, with support for `--fallback-source`, `--next-reviewer`, and `--reverify`.
@@ -80,7 +87,7 @@ These paths are touched only by the optional `assets/mirasim/` scripts and can b
 
 ## Upstream Skill Sync
 
-The bundled skill under `skills/multi-agent-project/` mirrors [`aduhappy/multi-agent-project-skill`](https://github.com/aduhappy/multi-agent-project-skill) (`v0.6.0`, 39 real files, zero symlinks). Maintainers can refresh it via:
+The bundled skill under `skills/multi-agent-project/` mirrors [`aduhappy/multi-agent-project-skill`](https://github.com/aduhappy/multi-agent-project-skill) (`v0.6.1`, 41 real files, zero symlinks). Maintainers can refresh it via:
 
 ```bash
 python scripts/sync_upstream_skill.py
