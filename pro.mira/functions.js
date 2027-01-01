@@ -2,6 +2,7 @@
 // Self-contained ES module: zero external dependencies, zero network access, read-only parsing.
 
 const EMPTY_CELL_VALUES = new Set(['', '-', '--', '—', '–', '无', 'none', 'nil', 'n/a', 'na']);
+const VALID_CARRIERS = new Set(['本地', '云端沙箱', '双端']);
 
 function stripFencesOnly(text) {
   const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
@@ -210,6 +211,407 @@ function classifyStatus(statusText, isChecked) {
 function isPlaceholderText(text) {
   const s = String(text || '').trim();
   return /【待填|【例[:：]|\[TODO\]|<TODO>/.test(s);
+}
+
+function isAnchorPlaceholder(text) {
+  const s = String(text || '').trim();
+  return /【待填|【例|\[TODO\]|<TODO>|<[^>\s]+>/i.test(s);
+}
+
+// Self-contained Unicode 13.0.0 (Python 3.10.19 str.casefold()) full mapping table:
+// 1,490 changed code points across all 1,112,064 Unicode scalar values (1,114,112 code points minus 2,048 surrogates), zero JS-host Unicode version drift.
+const CASEFOLD_U13_RANGES = [[65,90,1,32],[192,214,1,32],[216,222,1,32],[256,302,2,1],[306,310,2,1],[313,327,2,1],[330,374,2,1],[377,381,2,1],[416,420,2,1],[459,475,2,1],[478,494,2,1],[504,542,2,1],[546,562,2,1],[582,590,2,1],[904,906,1,37],[913,929,1,32],[931,939,1,32],[984,1006,2,1],[1021,1023,1,-130],[1024,1039,1,80],[1040,1071,1,32],[1120,1152,2,1],[1162,1214,2,1],[1217,1229,2,1],[1232,1326,2,1],[1329,1366,1,48],[4256,4293,1,7264],[5112,5117,1,-8],[7312,7354,1,-3008],[7357,7359,1,-3008],[7680,7828,2,1],[7840,7934,2,1],[7944,7951,1,-8],[7960,7965,1,-8],[7976,7983,1,-8],[7992,7999,1,-8],[8008,8013,1,-8],[8025,8031,2,-8],[8040,8047,1,-8],[8136,8139,1,-86],[8544,8559,1,16],[9398,9423,1,26],[11264,11310,1,48],[11367,11371,2,1],[11392,11490,2,1],[42560,42604,2,1],[42624,42650,2,1],[42786,42798,2,1],[42802,42862,2,1],[42878,42886,2,1],[42902,42920,2,1],[42932,42942,2,1],[43888,43967,1,-38864],[65313,65338,1,32],[66560,66599,1,40],[66736,66771,1,40],[68736,68786,1,64],[71840,71871,1,32],[93760,93791,1,32],[125184,125217,1,34]];
+const CASEFOLD_U13_EXC = [[181,"\u03bc"],[223,"ss"],[304,"i\u0307"],[329,"\u02bcn"],[376,"\u00ff"],[383,"s"],[385,"\u0253"],[386,"\u0183"],[388,"\u0185"],[390,"\u0254"],[391,"\u0188"],[393,"\u0256"],[394,"\u0257"],[395,"\u018c"],[398,"\u01dd"],[399,"\u0259"],[400,"\u025b"],[401,"\u0192"],[403,"\u0260"],[404,"\u0263"],[406,"\u0269"],[407,"\u0268"],[408,"\u0199"],[412,"\u026f"],[413,"\u0272"],[415,"\u0275"],[422,"\u0280"],[423,"\u01a8"],[425,"\u0283"],[428,"\u01ad"],[430,"\u0288"],[431,"\u01b0"],[433,"\u028a"],[434,"\u028b"],[435,"\u01b4"],[437,"\u01b6"],[439,"\u0292"],[440,"\u01b9"],[444,"\u01bd"],[452,"\u01c6"],[453,"\u01c6"],[455,"\u01c9"],[456,"\u01c9"],[458,"\u01cc"],[496,"j\u030c"],[497,"\u01f3"],[498,"\u01f3"],[500,"\u01f5"],[502,"\u0195"],[503,"\u01bf"],[544,"\u019e"],[570,"\u2c65"],[571,"\u023c"],[573,"\u019a"],[574,"\u2c66"],[577,"\u0242"],[579,"\u0180"],[580,"\u0289"],[581,"\u028c"],[837,"\u03b9"],[880,"\u0371"],[882,"\u0373"],[886,"\u0377"],[895,"\u03f3"],[902,"\u03ac"],[908,"\u03cc"],[910,"\u03cd"],[911,"\u03ce"],[912,"\u03b9\u0308\u0301"],[944,"\u03c5\u0308\u0301"],[962,"\u03c3"],[975,"\u03d7"],[976,"\u03b2"],[977,"\u03b8"],[981,"\u03c6"],[982,"\u03c0"],[1008,"\u03ba"],[1009,"\u03c1"],[1012,"\u03b8"],[1013,"\u03b5"],[1015,"\u03f8"],[1017,"\u03f2"],[1018,"\u03fb"],[1216,"\u04cf"],[1415,"\u0565\u0582"],[4295,"\u2d27"],[4301,"\u2d2d"],[7296,"\u0432"],[7297,"\u0434"],[7298,"\u043e"],[7299,"\u0441"],[7300,"\u0442"],[7301,"\u0442"],[7302,"\u044a"],[7303,"\u0463"],[7304,"\ua64b"],[7830,"h\u0331"],[7831,"t\u0308"],[7832,"w\u030a"],[7833,"y\u030a"],[7834,"a\u02be"],[7835,"\u1e61"],[7838,"ss"],[8016,"\u03c5\u0313"],[8018,"\u03c5\u0313\u0300"],[8020,"\u03c5\u0313\u0301"],[8022,"\u03c5\u0313\u0342"],[8064,"\u1f00\u03b9"],[8065,"\u1f01\u03b9"],[8066,"\u1f02\u03b9"],[8067,"\u1f03\u03b9"],[8068,"\u1f04\u03b9"],[8069,"\u1f05\u03b9"],[8070,"\u1f06\u03b9"],[8071,"\u1f07\u03b9"],[8072,"\u1f00\u03b9"],[8073,"\u1f01\u03b9"],[8074,"\u1f02\u03b9"],[8075,"\u1f03\u03b9"],[8076,"\u1f04\u03b9"],[8077,"\u1f05\u03b9"],[8078,"\u1f06\u03b9"],[8079,"\u1f07\u03b9"],[8080,"\u1f20\u03b9"],[8081,"\u1f21\u03b9"],[8082,"\u1f22\u03b9"],[8083,"\u1f23\u03b9"],[8084,"\u1f24\u03b9"],[8085,"\u1f25\u03b9"],[8086,"\u1f26\u03b9"],[8087,"\u1f27\u03b9"],[8088,"\u1f20\u03b9"],[8089,"\u1f21\u03b9"],[8090,"\u1f22\u03b9"],[8091,"\u1f23\u03b9"],[8092,"\u1f24\u03b9"],[8093,"\u1f25\u03b9"],[8094,"\u1f26\u03b9"],[8095,"\u1f27\u03b9"],[8096,"\u1f60\u03b9"],[8097,"\u1f61\u03b9"],[8098,"\u1f62\u03b9"],[8099,"\u1f63\u03b9"],[8100,"\u1f64\u03b9"],[8101,"\u1f65\u03b9"],[8102,"\u1f66\u03b9"],[8103,"\u1f67\u03b9"],[8104,"\u1f60\u03b9"],[8105,"\u1f61\u03b9"],[8106,"\u1f62\u03b9"],[8107,"\u1f63\u03b9"],[8108,"\u1f64\u03b9"],[8109,"\u1f65\u03b9"],[8110,"\u1f66\u03b9"],[8111,"\u1f67\u03b9"],[8114,"\u1f70\u03b9"],[8115,"\u03b1\u03b9"],[8116,"\u03ac\u03b9"],[8118,"\u03b1\u0342"],[8119,"\u03b1\u0342\u03b9"],[8120,"\u1fb0"],[8121,"\u1fb1"],[8122,"\u1f70"],[8123,"\u1f71"],[8124,"\u03b1\u03b9"],[8126,"\u03b9"],[8130,"\u1f74\u03b9"],[8131,"\u03b7\u03b9"],[8132,"\u03ae\u03b9"],[8134,"\u03b7\u0342"],[8135,"\u03b7\u0342\u03b9"],[8140,"\u03b7\u03b9"],[8146,"\u03b9\u0308\u0300"],[8147,"\u03b9\u0308\u0301"],[8150,"\u03b9\u0342"],[8151,"\u03b9\u0308\u0342"],[8152,"\u1fd0"],[8153,"\u1fd1"],[8154,"\u1f76"],[8155,"\u1f77"],[8162,"\u03c5\u0308\u0300"],[8163,"\u03c5\u0308\u0301"],[8164,"\u03c1\u0313"],[8166,"\u03c5\u0342"],[8167,"\u03c5\u0308\u0342"],[8168,"\u1fe0"],[8169,"\u1fe1"],[8170,"\u1f7a"],[8171,"\u1f7b"],[8172,"\u1fe5"],[8178,"\u1f7c\u03b9"],[8179,"\u03c9\u03b9"],[8180,"\u03ce\u03b9"],[8182,"\u03c9\u0342"],[8183,"\u03c9\u0342\u03b9"],[8184,"\u1f78"],[8185,"\u1f79"],[8186,"\u1f7c"],[8187,"\u1f7d"],[8188,"\u03c9\u03b9"],[8486,"\u03c9"],[8490,"k"],[8491,"\u00e5"],[8498,"\u214e"],[8579,"\u2184"],[11360,"\u2c61"],[11362,"\u026b"],[11363,"\u1d7d"],[11364,"\u027d"],[11373,"\u0251"],[11374,"\u0271"],[11375,"\u0250"],[11376,"\u0252"],[11378,"\u2c73"],[11381,"\u2c76"],[11390,"\u023f"],[11391,"\u0240"],[11499,"\u2cec"],[11501,"\u2cee"],[11506,"\u2cf3"],[42873,"\ua77a"],[42875,"\ua77c"],[42877,"\u1d79"],[42891,"\ua78c"],[42893,"\u0265"],[42896,"\ua791"],[42898,"\ua793"],[42922,"\u0266"],[42923,"\u025c"],[42924,"\u0261"],[42925,"\u026c"],[42926,"\u026a"],[42928,"\u029e"],[42929,"\u0287"],[42930,"\u029d"],[42931,"\uab53"],[42946,"\ua7c3"],[42948,"\ua794"],[42949,"\u0282"],[42950,"\u1d8e"],[42951,"\ua7c8"],[42953,"\ua7ca"],[42997,"\ua7f6"],[64256,"ff"],[64257,"fi"],[64258,"fl"],[64259,"ffi"],[64260,"ffl"],[64261,"st"],[64262,"st"],[64275,"\u0574\u0576"],[64276,"\u0574\u0565"],[64277,"\u0574\u056b"],[64278,"\u057e\u0576"],[64279,"\u0574\u056d"]];
+const CASEFOLD_U13_MAP = (() => {
+  const m = new Map();
+  for (let i = 0; i < CASEFOLD_U13_RANGES.length; i++) {
+    const [start, end, step, delta] = CASEFOLD_U13_RANGES[i];
+    for (let cp = start; cp <= end; cp += step) {
+      m.set(cp, String.fromCodePoint(cp + delta));
+    }
+  }
+  for (let i = 0; i < CASEFOLD_U13_EXC.length; i++) {
+    m.set(CASEFOLD_U13_EXC[i][0], CASEFOLD_U13_EXC[i][1]);
+  }
+  return m;
+})();
+
+function unicodeCasefold(str) {
+  let out = '';
+  for (const ch of String(str || '')) {
+    const mapped = CASEFOLD_U13_MAP.get(ch.codePointAt(0));
+    out += mapped !== undefined ? mapped : ch;
+  }
+  return out;
+}
+
+function isUnicodeWs(ch) {
+  return /^\s$/u.test(ch);
+}
+
+function isUnicodeAlnum(ch) {
+  return /^[\p{L}\p{N}]$/u.test(ch);
+}
+
+function parseInlines(text) {
+  const s = String(text || '');
+  if (s.indexOf('`') === -1) return s ? [{ kind: 'text', raw: s, content: s }] : [];
+  const spans = [];
+  const n = s.length;
+  let pos = 0;
+  let textStart = 0;
+  while (pos < n) {
+    if (s[pos] !== '`') {
+      pos += 1;
+      continue;
+    }
+    let runEnd = pos;
+    while (runEnd < n && s[runEnd] === '`') runEnd += 1;
+    const tickLen = runEnd - pos;
+    let searchPos = runEnd;
+    let closeStart = -1;
+    while (searchPos < n) {
+      const idx = s.indexOf('`', searchPos);
+      if (idx === -1) break;
+      let cEnd = idx;
+      while (cEnd < n && s[cEnd] === '`') cEnd += 1;
+      if (cEnd - idx === tickLen) {
+        closeStart = idx;
+        break;
+      }
+      searchPos = cEnd;
+    }
+    if (closeStart !== -1) {
+      if (pos > textStart) {
+        const rawTxt = s.slice(textStart, pos);
+        spans.push({ kind: 'text', raw: rawTxt, content: rawTxt });
+      }
+      const rawCode = s.slice(pos, closeStart + tickLen);
+      const inner = s.slice(runEnd, closeStart);
+      spans.push({ kind: 'code', raw: rawCode, content: inner });
+      pos = closeStart + tickLen;
+      textStart = pos;
+    } else {
+      pos = runEnd;
+    }
+  }
+  if (textStart < n) {
+    const rawTxt = s.slice(textStart);
+    spans.push({ kind: 'text', raw: rawTxt, content: rawTxt });
+  }
+  return spans;
+}
+
+function decodeHtmlEntities(t) {
+  if (t.indexOf('&') === -1) return t;
+  const named = {
+    amp: '&', AMP: '&', lt: '<', LT: '<', gt: '>', GT: '>',
+    quot: '"', QUOT: '"', apos: "'", nbsp: '\u00a0',
+    sol: '/', bsol: '\\', lowbar: '_', colon: ':',
+  };
+  return t.replace(/&(#[xX][0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (m, body) => {
+    if (body[0] === '#') {
+      const cp = body[1] === 'x' || body[1] === 'X'
+        ? parseInt(body.slice(2), 16)
+        : parseInt(body.slice(1), 10);
+      if (Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
+        return String.fromCodePoint(cp);
+      }
+      return m;
+    }
+    return Object.prototype.hasOwnProperty.call(named, body) ? named[body] : m;
+  });
+}
+
+function stripAsteriskEmphasis(str) {
+  if (str.indexOf('*') === -1) return str;
+  const chars = Array.from(str);
+  const n = chars.length;
+  const runs = [];
+  let i = 0;
+  while (i < n) {
+    if (chars[i] === '*') {
+      let j = i;
+      while (j < n && chars[j] === '*') j += 1;
+      const before = i > 0 ? chars[i - 1] : ' ';
+      const after = j < n ? chars[j] : ' ';
+      const bWs = isUnicodeWs(before);
+      const aWs = isUnicodeWs(after);
+      const bPunct = !bWs && !isUnicodeAlnum(before);
+      const aPunct = !aWs && !isUnicodeAlnum(after);
+      const leftFlank = !aWs && (!aPunct || bWs || bPunct);
+      const rightFlank = !bWs && (!bPunct || aWs || aPunct);
+      runs.push([i, j - i, j - i, leftFlank, rightFlank]);
+      i = j;
+    } else {
+      i += 1;
+    }
+  }
+  if (runs.length < 2) return str;
+  const removeMask = new Array(n).fill(false);
+  const openStack = [];
+  for (let idx = 0; idx < runs.length; idx++) {
+    const run = runs[idx];
+    if (run[4]) {
+      while (run[2] > 0) {
+        let matchedPos = -1;
+        for (let k = openStack.length - 1; k >= 0; k--) {
+          const op = runs[openStack[k]];
+          if (op[2] <= 0) continue;
+          if ((op[3] && op[4]) || (run[3] && run[4])) {
+            const tot = op[1] + run[1];
+            if (tot % 3 === 0 && (op[1] % 3 !== 0 || run[1] % 3 !== 0)) continue;
+          }
+          matchedPos = k;
+          break;
+        }
+        if (matchedPos === -1) break;
+        const op = runs[openStack[matchedPos]];
+        const use = (op[2] >= 2 && run[2] >= 2) ? 2 : 1;
+        const opEnd = op[0] + op[2];
+        for (let p = opEnd - use; p < opEnd; p++) removeMask[p] = true;
+        const clStart = run[0] + (run[1] - run[2]);
+        for (let p = clStart; p < clStart + use; p++) removeMask[p] = true;
+        op[2] -= use;
+        run[2] -= use;
+        openStack.splice(matchedPos + 1);
+        if (op[2] === 0) openStack.splice(matchedPos, 1);
+      }
+    }
+    if (run[3] && run[2] > 0) openStack.push(idx);
+  }
+  let out = '';
+  for (let idx = 0; idx < n; idx++) {
+    if (!removeMask[idx]) out += chars[idx];
+  }
+  return out;
+}
+
+function stripUnderscoreEmphasis(str) {
+  if (str.indexOf('_') === -1) return str;
+  let s = str;
+  for (let pass = 0; pass < 4; pass++) {
+    const prev = s;
+    const chars = Array.from(s);
+    const n = chars.length;
+    const out = [];
+    let i = 0;
+    while (i < n) {
+      if (chars[i] === '_') {
+        let j = i;
+        while (j < n && chars[j] === '_') j += 1;
+        const runLen = j - i;
+        const before = i > 0 ? chars[i - 1] : ' ';
+        if ((runLen === 1 || runLen === 2) && !isUnicodeAlnum(before)) {
+          let pos = j;
+          let found = -1;
+          while (pos < n) {
+            let k = -1;
+            for (let p = pos; p <= n - runLen; p++) {
+              if (chars[p] === '_' && (runLen === 1 || chars[p + 1] === '_')) {
+                k = p;
+                break;
+              }
+            }
+            if (k === -1) break;
+            const endK = k + runLen;
+            const leftOk = (k === j) || (chars[k - 1] !== '_');
+            const rightOk = (endK === n) || (chars[endK] !== '_' && !isUnicodeAlnum(chars[endK]));
+            let hasNewline = false;
+            for (let p = j; p < k; p++) {
+              if (chars[p] === '\n') { hasNewline = true; break; }
+            }
+            if (leftOk && rightOk && k > j && !hasNewline) {
+              found = k;
+              break;
+            }
+            pos = k + 1;
+          }
+          if (found !== -1) {
+            for (let p = j; p < found; p++) out.push(chars[p]);
+            i = found + runLen;
+            continue;
+          }
+        }
+        for (let p = i; p < j; p++) out.push(chars[p]);
+        i = j;
+      } else {
+        out.push(chars[i]);
+        i += 1;
+      }
+    }
+    s = out.join('');
+    if (s === prev) break;
+  }
+  return s;
+}
+
+function renderHeaderVisibleText(line) {
+  const shield = [
+    ['*', '\ue001'],
+    ['_', '\ue002'],
+    ['<', '\ue003'],
+    ['&', '\ue004'],
+    ['[', '\ue005'],
+    [']', '\ue006'],
+  ];
+  const cleaned = String(line || '').replace(/<!--[\s\S]*?-->/g, '');
+  const spans = parseInlines(cleaned);
+  const parts = [];
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i];
+    if (sp.kind === 'code') {
+      let c = sp.content;
+      for (let j = 0; j < shield.length; j++) {
+        c = c.split(shield[j][0]).join(shield[j][1]);
+      }
+      parts.push(c);
+    } else {
+      let t = sp.raw;
+      t = t.replace(/\[([^\]\r\n]+)\]\([^)\r\n]*\)/g, '$1');
+      const pairedHtmlTagRe = /<(a|abbr|b|bdi|bdo|cite|code|data|del|dfn|em|font|i|ins|kbd|mark|q|rp|rt|ruby|s|samp|small|span|strong|sub|sup|time|u|var)(?:\s+[^<>\r\n]*)?>([\s\S]*?)<\/\1\s*>/gi;
+      let prevT;
+      do {
+        prevT = t;
+        t = t.replace(pairedHtmlTagRe, '$2');
+      } while (t !== prevT);
+      t = t.replace(/<(?:br|wbr)(?:\s+[^<>\r\n]*)?\/?>/gi, '');
+      t = decodeHtmlEntities(t);
+      parts.push(t);
+    }
+  }
+  let s = parts.join('');
+  s = stripAsteriskEmphasis(s);
+  s = s.replace(/\*\*([^*\r\n]+?[:：])\*\*/g, '$1');
+  s = stripUnderscoreEmphasis(s);
+  for (let j = 0; j < shield.length; j++) {
+    s = s.split(shield[j][1]).join(shield[j][0]);
+  }
+  return s;
+}
+
+function stripOuterMarkdown(raw) {
+  let s = String(raw || '').trim();
+  while (s.length >= 2) {
+    if (s.startsWith('`') && s.endsWith('`')) {
+      const inner = s.slice(1, -1);
+      if (inner.trim().length > 0 && !inner.includes('`')) {
+        s = inner.trim();
+      }
+      break;
+    }
+    let next = s;
+    const m3s = s.match(/^\*\*\*([^\s*](?:[^*]*[^\s*])?)\*\*\*$/);
+    const m2s = !m3s && s.match(/^\*\*([^\s*](?:[^*]*[^\s*])?)\*\*$/);
+    const m1s = !m3s && !m2s && s.match(/^\*([^\s*](?:[^*]*[^\s*])?)\*$/);
+    const m3u = !m3s && !m2s && !m1s && s.match(/^___([^\s_](?:[^_]*[^\s_])?)___$/);
+    const m2u = !m3s && !m2s && !m1s && !m3u && s.match(/^__([^\s_](?:[^_]*[^\s_])?)__$/);
+    const m1u = !m3s && !m2s && !m1s && !m3u && !m2u && s.match(/^_([^\s_](?:[^_]*[^\s_])?)_$/);
+    if (m3s) next = m3s[1].trim();
+    else if (m2s) next = m2s[1].trim();
+    else if (m1s) next = m1s[1].trim();
+    else if (m3u) next = m3u[1].trim();
+    else if (m2u) next = m2u[1].trim();
+    else if (m1u) next = m1u[1].trim();
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
+function extractScopeAnchorDetailed(cleanText) {
+  const lines = String(cleanText || '').split('\n');
+  const found = [];
+  const seenCi = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (/^\s*#{2,6}(?:\s|$)/.test(ln)) break;
+    const rawLine = ln.replace(/^\s*(?:>\s*)+/, '').trim();
+    if (!rawLine) continue;
+    const s = renderHeaderVisibleText(rawLine).trim();
+    const m = s.match(/^(?:[-*+]\s+)?(?:路径锚点|项目路径标识|Scope\s*Anchor)\s*[:：]\s*(.*)$/i);
+    if (!m) continue;
+    const val = m[1].replace(/^[ \t`*]+|[ \t`*]+$/g, '');
+    if (!val || isAnchorPlaceholder(val)) continue;
+    const key = unicodeCasefold(val);
+    if (!seenCi.has(key)) {
+      seenCi.add(key);
+      found.push(val);
+    }
+  }
+  if (found.length > 1) {
+    return {
+      anchor: '',
+      issues: [`入口存在多个相互矛盾的路径锚点声明（${found.slice(0, 4).join(' / ')}），请仅保留唯一有效路径锚点`],
+    };
+  }
+  return {
+    anchor: found.length === 1 ? found[0] : '',
+    issues: [],
+  };
+}
+
+function buildA003Check(docType, bytes) {
+  const kb = (bytes / 1024).toFixed(1);
+  if (docType === 'agents') {
+    if (bytes <= 15 * 1024) {
+      return {
+        code: 'A003',
+        title: '入口体积分级门控（软线 15 KB / 硬线 25 KB）',
+        status: 'pass',
+        detail: `当前 ${kb} KB（≤ 15 KB 软线，健康）`,
+      };
+    }
+    if (bytes <= 25 * 1024) {
+      return {
+        code: 'A003',
+        title: '入口体积分级门控（软线 15 KB / 硬线 25 KB）',
+        status: 'warn',
+        detail: `当前 ${kb} KB（已超 15 KB 软预警线，硬红线 25 KB，建议精简 §3 或迁出 §3.5）`,
+      };
+    }
+    return {
+      code: 'A003',
+      title: '入口体积分级门控（软线 15 KB / 硬线 25 KB）',
+      status: 'fail',
+      detail: `当前 ${kb} KB（已超 25 KB 硬红线，请运行 archive_status.py 归档旧决策或旧快照）`,
+    };
+  }
+  if (docType === 'root_agents') {
+    return {
+      code: 'A003',
+      title: '根索引体积 ≤ 25 KB',
+      status: bytes <= 25 * 1024 ? 'pass' : 'warn',
+      detail: bytes <= 25 * 1024
+        ? `当前 ${kb} KB（上限 25 KB）`
+        : `当前 ${kb} KB（已超 25 KB 建议上限，请保持根索引精简）`,
+    };
+  }
+  if (docType === 'card_index') {
+    if (bytes <= 10 * 1024) {
+      return {
+        code: 'A003',
+        title: '任务卡索引体积（软线 10 KB）',
+        status: 'pass',
+        detail: `当前 ${kb} KB（≤ 10 KB 软线，健康）`,
+      };
+    }
+    if (bytes <= 15 * 1024) {
+      return {
+        code: 'A003',
+        title: '任务卡索引体积（软线 10 KB）',
+        status: 'warn',
+        detail: `当前 ${kb} KB（已超 10 KB 软预警线，建议精简表内细节）`,
+      };
+    }
+    return {
+      code: 'A003',
+      title: '任务卡索引体积（软线 10 KB）',
+      status: 'warn',
+      detail: `当前 ${kb} KB（已超 15 KB，建议运行 archive_status.py --archive-cards 与 sync_board.py --recent-closed 归档旧批）`,
+    };
+  }
+  return null;
 }
 
 function isSubstantiveBlocker(val) {
@@ -1014,16 +1416,29 @@ function parseRootAgents(cleanText) {
 function parseCardIndex(cleanText) {
   const secList = extractSection(cleanText, /^任务卡清单/);
   const tbl = parseMarkdownTable(secList || cleanText);
+  const normHeaders = tbl.headers.map(h => h.replace(/[*`\s]/g, ''));
+  const findCol = (re, fallback) => {
+    const idx = normHeaders.findIndex(h => re.test(h));
+    return idx !== -1 ? idx : fallback;
+  };
+  const idIdx = findCol(/^编号$|^ID$/i, 0);
+  const titleIdx = findCol(/任务名|标题|名称/, 1);
+  const statusIdx = findCol(/状态/, 2);
+  const depIdx = findCol(/依赖/, 3);
+  const carrierIdx = normHeaders.findIndex(h => /运行载体|载体/.test(h));
+  const fileIdx = findCol(/文件|路径|链接|原生任务卡/, carrierIdx !== -1 ? Math.max(4, tbl.headers.length - 1) : 4);
+
   const allCards = [];
   let foldedSummary = null;
 
   for (let i = 0; i < tbl.rows.length; i++) {
     const r = tbl.rows[i];
-    const id = (r[0] || '').replace(/[`*]/g, '').trim();
-    const title = (r[1] || '').replace(/\*\*/g, '').trim();
-    const status = (r[2] || '').trim();
-    const dep = (r[3] || '').trim();
-    const fileInfo = extractLinkOrPath(r[4] || '');
+    const id = (r[idIdx] || '').replace(/[`*]/g, '').trim();
+    const title = (r[titleIdx] || '').replace(/\*\*/g, '').trim();
+    const status = (r[statusIdx] || '').trim();
+    const dep = (r[depIdx] || '').trim();
+    const fileCell = r[fileIdx] || '';
+    const fileInfo = extractLinkOrPath(fileCell);
 
     const isCardId = /^T\d+[a-z]?$/i.test(id);
     const isFoldedRow =
@@ -1034,7 +1449,7 @@ function parseCardIndex(cleanText) {
 
     if (isFoldedRow) {
       const count = extractFoldedCount(title + ' ' + id + ' ' + status);
-      const path = extractValidMdPath(r[4] || '') || (isValidMdPath(fileInfo.path) ? fileInfo.path : '');
+      const path = extractValidMdPath(fileCell) || (isValidMdPath(fileInfo.path) ? fileInfo.path : '');
       const label = title || id;
       if (!foldedSummary) {
         foldedSummary = { count, path, label };
@@ -1049,12 +1464,19 @@ function parseCardIndex(cleanText) {
     const isPlaceholder =
       isPlaceholderText(title) ||
       /^T[xyz]$/i.test(id);
+    const rawCarrier = carrierIdx !== -1 ? stripOuterMarkdown(r[carrierIdx] || '') : '';
+    const hasCarrierVal = Boolean(rawCarrier) && !EMPTY_CELL_VALUES.has(rawCarrier.toLowerCase()) && !isPlaceholderText(rawCarrier);
+    const carrier = hasCarrierVal ? rawCarrier : '';
+    const carrierValid = !hasCarrierVal || VALID_CARRIERS.has(carrier);
+
     allCards.push({
       id,
       title,
       status,
       bucket,
       dep,
+      carrier,
+      carrierValid,
       fileLabel: fileInfo.label,
       filePath: fileInfo.path,
       isPlaceholder,
@@ -1062,8 +1484,24 @@ function parseCardIndex(cleanText) {
   }
 
   const realCards = allCards.filter(c => !c.isPlaceholder);
+  const hasCarrier = realCards.some(c => Boolean(c.carrier));
+  const invalidCarriers = realCards
+    .filter(c => c.carrier && !c.carrierValid)
+    .map(c => ({ id: c.id, value: c.carrier }));
+  const carrierCounts = { 本地: 0, 云端沙箱: 0, 双端: 0, invalid: 0 };
+  for (let i = 0; i < realCards.length; i++) {
+    const c = realCards[i];
+    if (!c.carrier) continue;
+    if (c.carrierValid && Object.prototype.hasOwnProperty.call(carrierCounts, c.carrier)) carrierCounts[c.carrier] += 1;
+    else carrierCounts.invalid += 1;
+  }
+
   return {
     headers: tbl.headers,
+    hasCarrierColumn: carrierIdx !== -1,
+    hasCarrier,
+    carrierCounts,
+    invalidCarriers,
     allCards,
     cards: realCards,
     foldedSummary,
@@ -1096,8 +1534,16 @@ export function analyzeOverview(name, text, sizeBytes) {
   let lines = [];
   let project = null;
   let cards = [];
+  let scopeAnchor = '';
+  let scopeAnchorIssues = [];
+  let hasCarrier = false;
+  let carrierCounts = null;
+  let invalidCarriers = [];
 
   if (docType === 'agents') {
+    const anchorInfo = extractScopeAnchorDetailed(clean);
+    scopeAnchor = anchorInfo.anchor;
+    scopeAnchorIssues = anchorInfo.issues;
     tldr = parseTldrAndBlockers(clean);
     const boardParsed = parseBoardSection(clean);
     foldedSummary = boardParsed.foldedSummary;
@@ -1144,13 +1590,8 @@ export function analyzeOverview(name, text, sizeBytes) {
       a001Detail
     );
 
-    const kb = (bytes / 1024).toFixed(1);
-    addCheck(
-      'A003',
-      '入口体积 ≤ 25 KB',
-      bytes <= 25 * 1024 ? 'pass' : 'warn',
-      `当前 ${kb} KB（上限 25 KB）`
-    );
+    const a003 = buildA003Check('agents', bytes);
+    addCheck(a003.code, a003.title, a003.status, a003.detail);
 
     const a013Ok =
       decisions.duplicateIds.length === 0 &&
@@ -1178,7 +1619,14 @@ export function analyzeOverview(name, text, sizeBytes) {
       todos === 0 ? 'pass' : 'warn',
       todos === 0 ? '0 处未填占位符' : `发现 ${todos} 处【待填】占位符`
     );
+
+    if (scopeAnchorIssues.length > 0) {
+      addCheck('ANCHOR', '路径锚点唯一性', 'warn', scopeAnchorIssues[0]);
+    }
   } else if (docType === 'root_agents') {
+    const anchorInfo = extractScopeAnchorDetailed(clean);
+    scopeAnchor = anchorInfo.anchor;
+    scopeAnchorIssues = anchorInfo.issues;
     const rootParsed = parseRootAgents(clean);
     project = rootParsed.project;
     lines = rootParsed.lines;
@@ -1199,13 +1647,8 @@ export function analyzeOverview(name, text, sizeBytes) {
       h008Ok ? `已登记 ${lines.length} 条研究/工程线` : '线目录索引为空或仅含占位示例行'
     );
 
-    const kb = (bytes / 1024).toFixed(1);
-    addCheck(
-      'A003',
-      '根索引体积 ≤ 25 KB',
-      bytes <= 25 * 1024 ? 'pass' : 'warn',
-      `当前 ${kb} KB（上限 25 KB）`
-    );
+    const a003 = buildA003Check('root_agents', bytes);
+    addCheck(a003.code, a003.title, a003.status, a003.detail);
 
     addCheck(
       'A014',
@@ -1213,6 +1656,9 @@ export function analyzeOverview(name, text, sizeBytes) {
       todos === 0 ? 'pass' : 'warn',
       todos === 0 ? '0 处未填占位符' : `发现 ${todos} 处【待填】占位符`
     );
+    if (scopeAnchorIssues.length > 0) {
+      addCheck('ANCHOR', '路径锚点唯一性', 'warn', scopeAnchorIssues[0]);
+    }
     if (rootParsed.hasSplitTable) {
       addCheck('TABLE', '线目录索引表完整性', 'warn', `检测到表后存在 ${rootParsed.splitRows} 行未合并表格行，请核对是否被空行截断`);
     }
@@ -1220,6 +1666,9 @@ export function analyzeOverview(name, text, sizeBytes) {
     const idxParsed = parseCardIndex(clean);
     cards = idxParsed.cards;
     foldedSummary = idxParsed.foldedSummary;
+    hasCarrier = idxParsed.hasCarrier;
+    carrierCounts = idxParsed.carrierCounts;
+    invalidCarriers = idxParsed.invalidCarriers;
     stats = computeCardStats(cards, foldedSummary ? foldedSummary.count : 0);
 
     const hasFoldedSummary = Boolean(foldedSummary);
@@ -1236,13 +1685,8 @@ export function analyzeOverview(name, text, sizeBytes) {
       h008Detail
     );
 
-    const kb = (bytes / 1024).toFixed(1);
-    addCheck(
-      'A003',
-      '任务卡索引体积 ≤ 15 KB',
-      bytes <= 15 * 1024 ? 'pass' : 'warn',
-      `当前 ${kb} KB（上限 15 KB）`
-    );
+    const a003 = buildA003Check('card_index', bytes);
+    addCheck(a003.code, a003.title, a003.status, a003.detail);
 
     const hasSyncMarkers = /<!--\s*cards:start\s*-->/.test(noFences) && /<!--\s*cards:end\s*-->/.test(noFences);
     addCheck(
@@ -1258,6 +1702,14 @@ export function analyzeOverview(name, text, sizeBytes) {
       todos === 0 ? 'pass' : 'warn',
       todos === 0 ? '0 处未填占位符' : `发现 ${todos} 处【待填】占位符`
     );
+    if (invalidCarriers.length > 0) {
+      addCheck(
+        'CARRIER',
+        '运行载体枚举合法性',
+        'warn',
+        `发现 ${invalidCarriers.length} 条非法运行载体标注（${invalidCarriers.slice(0, 4).map(x => (x.id ? x.id + '=' : '') + x.value).join('、')}；允许值：本地 / 云端沙箱 / 双端）`
+      );
+    }
     if (idxParsed.hasSplitTable) {
       addCheck('TABLE', '任务卡清单表完整性', 'warn', `检测到表后存在 ${idxParsed.splitRows} 行未合并表格行，请核对是否被空行截断以免漏计`);
     }
@@ -1301,6 +1753,11 @@ export function analyzeOverview(name, text, sizeBytes) {
     docType,
     bytes,
     todos,
+    scopeAnchor,
+    scopeAnchorIssues,
+    hasCarrier,
+    carrierCounts,
+    invalidCarriers,
     stats,
     foldedSummary,
     decisions,

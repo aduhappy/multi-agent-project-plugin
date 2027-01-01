@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-这是一个给 **Mira** 用的多 Agent 项目总览插件，随包带上 `/multi-agent-project`（`v0.6.1`）技能（当前插件版本 `v0.1.4`）。
+这是一个给 **Mira** 用的多 Agent 项目总览插件，随包带上 `/multi-agent-project`（`v0.6.1`）技能（当前插件版本 `v0.1.5`），支持通过 Google Drive 中转联动 Gemini 网页版任务模式。
 
 先把边界说清楚：
 - **插件页面本身是只读的**（只申请 `artifact:read`），负责把 `AGENTS.md`、`ROOT_AGENTS.md`、`任务卡_README.md` 渲染成好读的看板，并在右栏帮你拼装发给主控的常用指令。
@@ -24,29 +24,35 @@
 
 ---
 
-## `v0.1.4` 改动与功能
+## `v0.1.5` 改动与功能
 
-- **随包同步 `/multi-agent-project` `v0.6.1`（41 个实体文件，0 符号链接）**：
-  - 新增第 7 个通用核心脚本 `assets/cloud_drop.py` 与云盘协同规范 `references/gemini_drive_bridge.md`，支持 Google Drive 云端沙箱（如网页版任务模式）单包投递与本地冲突检测合入（`pack`/`status`/`apply`/`purge`/`inbox`）及 `A019` 巡检；
-  - 落地入口与状态文件防膨胀改造：`STATUS.md` 双阈滑窗归档（默认目标最新 5 段 / `15,000 B`、保底 2 段、OS 内核协同锁与崩溃恢复）、`A003` 线级软/硬分级体积门控、以及 `sync_board.py --auto-archive`；
-  - 合入 5 项实机缺陷修复与派审韧性增强（单趟 CommonMark 围栏/HTML 词法器、多轮前缀复核行、`manage_sessions.py` 新协议兼容与并发提速、`trigger_review.py` 轮次锁归属校验与恢复命令建议）。
-- **补全 `cloud_drop.py` 权限透明说明与网页版技能包下载指引**：在 `plugin.json` 与双语 README 中完整披露全部 11 个本机脚本的读写范围，并附上上游 GitHub Release `v0.6.1` 的洁净网页版技能包直链。
-- **修复纯黑 / 深色模式显示问题并保持窄屏兼容**：移除右栏「复核模型与来源」卡片与导入区的硬编码浅白渐变/底色，统一改用宿主主题语义变量并提升暗色徽章与 Toast 对比度；`280px–1280px` 视口实测零横向溢出。
+- **右栏新增「☁️ 云盘协同（Gemini 网页版）」卡片（纯按钮零表单，浅色 + OLED 纯黑高对比）**：
+  - 提供「**首次绑定**」「**网页版派单**（云端执行 / 云端一审复核，按 `references/gemini_drive_bridge.md` 四项硬格式起草并附网页版技能包导入提示）」「**收包与卸重**（`inbox` 全局扫件 / `apply` 预检合入 / `purge` 收口卸重）」三大场景与一键复制/填入主控。
+- **总览页 `viewer.html` 与沙箱函数 `functions.js` 全面对齐 `v0.6.1`**：
+  - **`路径锚点` 识别与一键复制**：仅扫描 `AGENTS.md` / `ROOT_AGENTS.md` 首个 H2 前导语区（去围栏与 HTML 注释、过滤占位符），唯一有效值显示 `☁️ 路径锚点：<值>` 一键复制徽章，多锚点冲突时在体检条报 `ANCHOR` 提醒。
+  - **`任务卡_README.md` 可选 `运行载体` 列**：按表头列名动态定位（100% 兼容旧 5 列与折叠归档行），校验受控枚举 `本地` / `云端沙箱` / `双端`（非法时报 `CARRIER` 提醒）；仅存在带载体真实卡片时展示载体徽章与筛选，纯 5 列零冗余。
+  - **`A003` 体积分级门控**：`AGENTS.md` `<= 15 KB` 通过、`> 15..25 KB` 预警、`> 25 KB` 阻断；`ROOT_AGENTS.md` `<= 25 KB` 通过、`> 25 KB` 预警；`任务卡_README.md` `<= 10 KB` 通过、`> 10 KB` 预警（超 `15 KB` 提示归档旧批）。
+- **商店简介防截断适配**：将 `plugin.json` 的 `descriptionZh` 与 `description` 严格压在 `<= 180` 字符内完整收句，避免 Mira 市场详情页在 200 字处硬截断丢失核心亮点与权限披露（完整清单保留在本 README）。
+- **随包同步 `/multi-agent-project` `v0.6.1`（41 个实体文件，0 符号链接）**：含 7 个通用核心脚本（新增 `cloud_drop.py` 与 `references/gemini_drive_bridge.md`）、`STATUS.md` 滑窗防膨胀归档与 4 个可选 `assets/mirasim/` 自动化脚本。
 
-### 网页版 Gemini / 云端沙箱配套技能包（可选独立下载）
+### Google Drive + Gemini 网页版 4 步上手
 
-如果你同时在 **Gemini Web（任务模式）** 或其他云端沙箱里通过 Google Drive 与本地 Mira 工作区协作，可直接从上游技能仓 GitHub Release 下载已剥离本机扩展的洁净网页版技能包（**不打包进本 Mira 插件，按需单独下载**）：
+如果你同时在 **Gemini Web（任务模式）** 或其他云端沙箱里通过 Google Drive 与本地 Mira 工作区协作，按以下 4 步即可跑通闭环：
 
-- **Release 页面**：[`aduhappy/multi-agent-project-skill` `v0.6.1`](https://github.com/aduhappy/multi-agent-project-skill/releases/tag/v0.6.1)
-- **直接下载**：[`multi-agent-project-gemini-web.zip`](https://github.com/aduhappy/multi-agent-project-skill/releases/download/v0.6.1/multi-agent-project-gemini-web.zip)（32 个纯通用文件，已剔除本机 `assets/mirasim/` 与测试目录）
+1. **导入网页版洁净技能包**：从上游技能仓 GitHub Release 下载已剥离本机扩展的网页版技能包（**不打包进本 Mira 插件，按需单独下载**），导入 Gemini 网页版：
+   - **Release 页面**：[`aduhappy/multi-agent-project-skill` `v0.6.1`](https://github.com/aduhappy/multi-agent-project-skill/releases/tag/v0.6.1)
+   - **直接下载**：[`multi-agent-project-gemini-web.zip`](https://github.com/aduhappy/multi-agent-project-skill/releases/download/v0.6.1/multi-agent-project-gemini-web.zip)（32 个纯通用文件，已剔除本机 `assets/mirasim/` 与测试目录）
+2. **首次绑定收件箱与路径锚点**：在右栏「☁️ 云盘协同（Gemini 网页版）」点 **首次绑定 → 填入主控**，让本地主控自动探测本机 Google Drive 同步盘（不硬编码路径），协助设置 `MAP_CLOUD_INBOX` 或写入 `handoff_config.json` 的 `cloud_inbox_dir`，补齐 `AGENTS.md` `路径锚点` 并跑 `cloud_drop.py inbox` 只读验通。
+3. **网页版派单（执行 / 一审复核）**：切到 **网页版派单**，按需选 **云端执行** 或 **云端一审复核** 填入主控，按四项硬格式生成提示词（`@multi-agent-project ` 开头、含 `路径锚点` 与云盘相对路径、仅投新增文本包至 `_云端投递/<项目>/<YYYY-MM-DD>/`、底部自动吐出下一棒可复制提示词且一审词不剧透结论）。
+4. **本地收包合入与收口卸重**：切到 **收包与卸重**，先跑 **全局扫件 (`inbox`)** 查看待合入包，再用 **合入回传包 (`apply`)** 引导主控先 `status --drop "<日期目录>"` 预检、再 `apply --drop "<日期目录>"` 合入（搬入 `_已合入/`、写 `applied_ledger.jsonl` 并清日期空目录），随后由主控另跑完整的 `check_handoff.py` 校验；任务卡收口后用 **收口卸重 (`purge`)** 预览并确认清理旧包（永久保留防重放台账）。
 
 ---
 
 ## 三步上手
 
 1. **安装插件**：在 Mira 打开 **设置 → 插件 → Mira 插件**，搜索 **多 Agent 协同工作台（`multi-agent-project`）** 安装（或在 **添加自定义 → 来源** 填入 `aduhappy/multi-agent-project-plugin`）。
-2. **建骨架并选复核模型**：在右栏卡片 1 选好场景，点「填入主控」发给主控；再用卡片 2 探测或点选自己账号 / Magpie / Mira 官方里的异家族复核模型，按需把配置写进 `review-assistants.json`。
-3. **打开总览文件看进度**：直接点开 `AGENTS.md`、`ROOT_AGENTS.md` 或 `任务卡_README.md` 查看体检项、进度、归档计数和决策表，点击链接跳转到原生 `STATUS.md` 或具体任务卡。
+2. **建骨架、绑云盘或选复核模型**：在右栏卡片 1 选好起步场景填入主控；用卡片 2 绑定并驱动 Google Drive + Gemini 网页版双向协同；用卡片 3 探测或点选自己账号 / Magpie / Mira 官方里的异家族复核模型。
+3. **打开总览文件看进度**：直接点开 `AGENTS.md`、`ROOT_AGENTS.md` 或 `任务卡_README.md` 查看路径锚点、分级体检项、进度、归档计数、可选运行载体筛选和决策表，点击链接跳转到原生 `STATUS.md` 或具体任务卡。
 
 ### Windows 敲 `/mu` 弹不出 `/multi-agent-project` 怎么办
 
@@ -59,9 +65,9 @@
 
 | 模块 | 匹配入口 | 说明 |
 |---|---|---|
-| **项目总览查看器** | `AGENTS.md` / `ROOT_AGENTS.md` / `任务卡_README.md` | **AGENTS.md**：顶部体检条（`H004/H008/A001/A003/A013/A014`）与源码切换（`Mod+Shift+M`）、进度条、TL;DR 阻塞提醒、兼容折叠归档的 §4 看板、可筛选和分卷查看的 §3.5 决策表、§3 快照与 §5 铁律。<br>**ROOT_AGENTS.md**：多线课题导航表，一键跳各线入口。<br>**任务卡_README.md**：状态统计、折叠归档行支持、按状态筛选、复制指令与跳转原任务卡。 |
-| **总览体检动作** | 三类文件顶部动作条 | **项目总览统计与体检（`summarizeOverview`）**：在沙箱内统计任务完成率、阻塞项和体检结果，不改文件。 |
-| **右栏协同助手** | Mira 右侧应用栏 | 2 张交互卡（项目起步 + 复核模型与来源选配）+ 2 个折叠抽屉（日常 3 句、`/mu` 排查），支持一键填入主控输入框。 |
+| **项目总览查看器** | `AGENTS.md` / `ROOT_AGENTS.md` / `任务卡_README.md` | **AGENTS.md**：顶部路径锚点一键复制、分级体检条（`H004/H008/A001/A003/A013/A014/ANCHOR`）与源码切换（`Mod+Shift+M`）、进度条、TL;DR 阻塞提醒、兼容折叠归档的 §4 看板、可筛选和分卷查看的 §3.5 决策表、§3 快照与 §5 铁律。<br>**ROOT_AGENTS.md**：多线课题导航表与路径锚点复制，一键跳各线入口。<br>**任务卡_README.md**：状态统计、折叠归档行支持、可选运行载体徽章与筛选、复制指令与跳转原任务卡。 |
+| **总览体检动作** | 三类文件顶部动作条 | **项目总览统计与体检（`summarizeOverview`）**：在沙箱内统计任务完成率、路径锚点、运行载体、阻塞项和分级体检结果，不改文件。 |
+| **右栏协同助手** | Mira 右侧应用栏 | 3 张交互卡（项目起步 + ☁️ 云盘协同（Gemini 网页版）+ 复核模型与来源选配）+ 2 个折叠抽屉（日常 3 句、`/mu` 排查），支持一键填入主控输入框。 |
 | **内置技能** | 对话 `/` 菜单 | 随包安装 `/multi-agent-project` `v0.6.1`（41 个实体文件），含逐题对齐协议、模板、7 个通用核心脚本（含云盘单包协同）与 4 个可选 Mirasim 脚本。 |
 
 ---
@@ -107,7 +113,7 @@
 
 ## 截图预览
 
-| `AGENTS.md` 总览页（支持 `v0.6.x` 归档与分卷） | `任务卡_README.md` 状态筛选 | 右栏协同助手（`v0.1.4`） |
+| `AGENTS.md` 总览页（`v0.1.5` 锚点与分级体检） | `任务卡_README.md` 状态与载体筛选 | 右栏协同助手（`v0.1.5` 云盘协同与纯黑适配） |
 |---|---|---|
 | ![AGENTS 总览](pro.mira/screenshots/shot-1-agents.png) | ![任务卡索引](pro.mira/screenshots/shot-2-cards.png) | ![右栏助手](pro.mira/screenshots/shot-3-app.png) |
 

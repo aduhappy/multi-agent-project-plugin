@@ -780,13 +780,17 @@
       margin-top: 6px;
       font-size: 11px;
       line-height: 1.4;
-      color: var(--muted-fg);
+      color: var(--fg);
       background: var(--muted-bg);
       border-radius: 6px;
       padding: 5px 7px;
       max-width: 100%;
       overflow-wrap: anywhere;
       word-break: break-word;
+    }
+    .custom-hint code {
+      background: var(--surface);
+      border: 1px solid var(--line);
     }
     .custom-hint.hidden {
       display: none;
@@ -939,7 +943,7 @@
     <div class="header">
       <div class="brand-row">
         <div class="brand-title">🧩 多 Agent 协同助手</div>
-        <span class="ver">v0.1.4 · 随包 v0.6.1</span>
+        <span class="ver">v0.1.5 · 随包 v0.6.1</span>
       </div>
       <div class="brand-sub">本地 Markdown · 零智能体锁定 · 仅 artifact:read</div>
     </div>
@@ -974,7 +978,43 @@
         </div>
       </div>
 
-      <!-- Card 2: Reviewer Model & Source Selector -->
+      <!-- Card 2: Cloud Sync (Gemini Web + Google Drive) -->
+      <div class="card cloud-card" id="cloudCard">
+        <div class="card-head">
+          <div class="sec-title">☁️ 云盘协同（Gemini 网页版）</div>
+        </div>
+        <div class="chip-section">
+          <div class="chip-row" role="group" aria-label="云盘协同场景" id="cloudModeChips">
+            <button type="button" class="chip-btn" data-cloud="bind" aria-pressed="true">首次绑定</button>
+            <button type="button" class="chip-btn" data-cloud="dispatch" aria-pressed="false">网页版派单</button>
+            <button type="button" class="chip-btn" data-cloud="receive" aria-pressed="false">收包与卸重</button>
+          </div>
+          <div class="sub-toggle-row hidden" role="group" aria-label="网页版派单角色" id="cloudDispatchRow">
+            <span class="sub-label">角色：</span>
+            <button type="button" class="chip-btn pill" data-cloud-sub="exec" aria-pressed="true">云端执行</button>
+            <button type="button" class="chip-btn pill" data-cloud-sub="review" aria-pressed="false">云端一审复核</button>
+          </div>
+          <div class="sub-toggle-row hidden" role="group" aria-label="收包与卸重动作" id="cloudReceiveRow">
+            <span class="sub-label">动作：</span>
+            <button type="button" class="chip-btn pill" data-cloud-sub="inbox" aria-pressed="true">全局扫件 (inbox)</button>
+            <button type="button" class="chip-btn pill" data-cloud-sub="apply" aria-pressed="false">合入回传包 (apply)</button>
+            <button type="button" class="chip-btn pill" data-cloud-sub="purge" aria-pressed="false">收口卸重 (purge)</button>
+          </div>
+        </div>
+        <div class="prompt-wrap">
+          <div class="prompt-top">
+            <span class="prompt-label" id="cloudPromptLabel">首次绑定 · 探测收件箱与锚点</span>
+            <span class="prompt-actions">
+              <button type="button" class="btn" id="copyCloudBtn">复制</button>
+              <button type="button" class="btn primary" id="fillCloudBtn">填入主控</button>
+            </span>
+          </div>
+          <div class="prompt-code" id="cloudPromptCode"></div>
+        </div>
+        <div class="custom-hint hidden" id="cloudDispatchHint">网页版首次使用：从 <code>aduhappy/multi-agent-project-skill</code> Release 导入 <code>multi-agent-project-gemini-web.zip</code>。</div>
+      </div>
+
+      <!-- Card 3: Reviewer Model & Source Selector -->
       <div class="card reviewer-card" id="reviewerCard">
         <div class="card-head">
           <div class="sec-title">🎯 复核模型与来源</div>
@@ -1371,6 +1411,107 @@
         fillComposerOrCopy(item.cmd, item.label);
       });
 
+      // ---- Card 2: Cloud Sync (Gemini Web + Google Drive) ----
+      var cloudState = { mode: 'bind', dispatchSub: 'exec', receiveSub: 'inbox' };
+      var CLOUD_MAP = {
+        'bind': {
+          label: '首次绑定 · 探测收件箱与锚点',
+          cmd: '探测本机 Google Drive 同步盘（勿硬编码路径），协助设 MAP_CLOUD_INBOX 或写 handoff_config.json 的 cloud_inbox_dir，补齐 AGENTS.md 路径锚点，再跑 cloud_drop.py inbox 只读验通。'
+        },
+        'dispatch:exec': {
+          label: '网页版派单 · 云端执行',
+          cmd: '按 references/gemini_drive_bridge.md 四项硬格式起草网页版云端执行词：以 @multi-agent-project 开头，给路径锚点与云盘相对路径，仅投新增文本包至 _云端投递/<项目>/<YYYY-MM-DD>/，底部吐下一棒一审词。'
+        },
+        'dispatch:review': {
+          label: '网页版派单 · 云端一审复核',
+          cmd: '按 references/gemini_drive_bridge.md 四项硬格式起草网页版一审复核词：@multi-agent-project 开头、给路径锚点与云盘相对路径、仅投新增文本包至 _云端投递/<项目>/<YYYY-MM-DD>/、不剧透结论，底部吐合入词。'
+        },
+        'receive:inbox': {
+          label: '收包与卸重 · 全局扫件 (inbox)',
+          cmd: '运行 python scripts/cloud_drop.py inbox 只读扫描全局云盘收件箱待合入包，汇总项目、日期目录与校验状态（不写盘）。'
+        },
+        'receive:apply': {
+          label: '收包与卸重 · 合入回传包 (apply)',
+          cmd: '先跑 cloud_drop.py status --drop "<日期目录>" 预检，再执行 cloud_drop.py apply --drop "<日期目录>" 合入回传包（搬入 _已合入/、写台账并清日期空目录），最后跑 check_handoff.py。'
+        },
+        'receive:purge': {
+          label: '收包与卸重 · 收口卸重 (purge)',
+          cmd: '先只读预览 cloud_drop.py purge . --closed（或 --card T<编号>），待我确认后再加 --apply 删已收口旧包并永久保留 applied_ledger.jsonl。'
+        }
+      };
+
+      var cloudModeChips = document.getElementById('cloudModeChips');
+      var cloudDispatchRow = document.getElementById('cloudDispatchRow');
+      var cloudReceiveRow = document.getElementById('cloudReceiveRow');
+      var cloudLabelEl = document.getElementById('cloudPromptLabel');
+      var cloudCodeEl = document.getElementById('cloudPromptCode');
+      var cloudDispatchHintEl = document.getElementById('cloudDispatchHint');
+      var copyCloudBtn = document.getElementById('copyCloudBtn');
+      var fillCloudBtn = document.getElementById('fillCloudBtn');
+
+      function currentCloudEntry() {
+        if (cloudState.mode === 'dispatch') {
+          return CLOUD_MAP['dispatch:' + cloudState.dispatchSub] || CLOUD_MAP['dispatch:exec'];
+        }
+        if (cloudState.mode === 'receive') {
+          return CLOUD_MAP['receive:' + cloudState.receiveSub] || CLOUD_MAP['receive:inbox'];
+        }
+        return CLOUD_MAP['bind'];
+      }
+
+      function renderCloud() {
+        setGroupPressed(cloudModeChips, 'data-cloud', cloudState.mode);
+        setGroupPressed(cloudDispatchRow, 'data-cloud-sub', cloudState.dispatchSub);
+        setGroupPressed(cloudReceiveRow, 'data-cloud-sub', cloudState.receiveSub);
+        if (cloudState.mode === 'dispatch') {
+          cloudDispatchRow.classList.remove('hidden');
+          cloudReceiveRow.classList.add('hidden');
+          cloudDispatchHintEl.classList.remove('hidden');
+        } else if (cloudState.mode === 'receive') {
+          cloudDispatchRow.classList.add('hidden');
+          cloudReceiveRow.classList.remove('hidden');
+          cloudDispatchHintEl.classList.add('hidden');
+        } else {
+          cloudDispatchRow.classList.add('hidden');
+          cloudReceiveRow.classList.add('hidden');
+          cloudDispatchHintEl.classList.add('hidden');
+        }
+        var item = currentCloudEntry();
+        cloudLabelEl.textContent = item.label;
+        cloudCodeEl.textContent = item.cmd;
+      }
+
+      cloudModeChips.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-cloud]');
+        if (!btn) return;
+        cloudState.mode = btn.getAttribute('data-cloud');
+        renderCloud();
+      });
+
+      cloudDispatchRow.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-cloud-sub]');
+        if (!btn) return;
+        cloudState.dispatchSub = btn.getAttribute('data-cloud-sub');
+        renderCloud();
+      });
+
+      cloudReceiveRow.addEventListener('click', function (ev) {
+        var btn = ev.target.closest('button[data-cloud-sub]');
+        if (!btn) return;
+        cloudState.receiveSub = btn.getAttribute('data-cloud-sub');
+        renderCloud();
+      });
+
+      copyCloudBtn.addEventListener('click', function () {
+        var item = currentCloudEntry();
+        copyText(item.cmd, item.label);
+      });
+
+      fillCloudBtn.addEventListener('click', function () {
+        var item = currentCloudEntry();
+        fillComposerOrCopy(item.cmd, item.label);
+      });
+
       // ---- Card 2: Reviewer Model & Source Selector ----
       var reviewerState = {
         source: 'platform',
@@ -1601,6 +1742,17 @@
         starterState.newMode = qNewMode;
       }
 
+      var qCloud = (qp.get('cloud') || '').toLowerCase();
+      if (qCloud === 'bind' || qCloud === 'dispatch' || qCloud === 'receive') {
+        cloudState.mode = qCloud;
+      }
+      var qCsub = (qp.get('csub') || '').toLowerCase();
+      if (qCsub === 'exec' || qCsub === 'review') {
+        cloudState.dispatchSub = qCsub;
+      } else if (qCsub === 'inbox' || qCsub === 'apply' || qCsub === 'purge') {
+        cloudState.receiveSub = qCsub;
+      }
+
       var qSource = (qp.get('source') || '').toLowerCase();
       if (qSource === 'platform' || qSource === 'own' || qSource === 'magpie') {
         reviewerState.source = qSource;
@@ -1623,6 +1775,7 @@
       }
 
       renderStarter();
+      renderCloud();
       renderReviewer();
 
       // ---- Local Model Discovery Import & Multi-Select Checklist ----

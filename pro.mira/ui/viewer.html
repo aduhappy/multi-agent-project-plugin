@@ -161,6 +161,22 @@
     .chip.warn { background: rgba(217,119,6,.12); color: var(--warn); border-color: rgba(217,119,6,.32); }
     .chip.danger { background: rgba(220,38,38,.12); color: var(--danger); border-color: rgba(220,38,38,.32); }
     .chip.brand { background: var(--sec); color: var(--brand); border-color: rgba(37,99,235,.28); }
+    .anchor-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 8px; min-width: 0; max-width: 100%;
+    }
+    .anchor-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 650;
+      border: 1px solid rgba(37,99,235,.30); background: var(--surface); color: var(--brand);
+      cursor: pointer; transition: background .15s, border-color .15s;
+      max-width: 100%; white-space: normal; overflow-wrap: anywhere; word-break: break-word; text-align: left;
+    }
+    .anchor-badge:hover { background: var(--acc); border-color: var(--brand); }
+    .anchor-badge-copy {
+      font-size: 10.5px; font-weight: 600; opacity: .82;
+      padding-left: 5px; border-left: 1px solid rgba(37,99,235,.25);
+    }
     .tldr-box {
       border-left: 3.5px solid var(--brand); background: var(--sec);
       border-radius: 0 10px 10px 0; padding: 12px 15px; min-width: 0; overflow-wrap: anywhere;
@@ -353,6 +369,7 @@
         healthOpen: false,
         decFilter: 'ALL',
         cardFilter: 'all',
+        carrierFilter: 'all',
         docType: 'unknown'
       };
 
@@ -680,12 +697,443 @@
         return /【待填|【例[:：]|\[TODO\]|<TODO>/.test(String(text || ''));
       }
 
+      var VALID_CARRIERS = new Set(['本地', '云端沙箱', '双端']);
+
+      function isAnchorPlaceholder(text) {
+        return /【待填|【例|\[TODO\]|<TODO>|<[^>\s]+>/i.test(String(text || '').trim());
+      }
+
+      // Self-contained Unicode 13.0.0 (Python 3.10.19 str.casefold()) full mapping table:
+      // 1,490 changed code points across all 1,112,064 Unicode scalar values (1,114,112 code points minus 2,048 surrogates), zero JS-host Unicode version drift.
+      var CASEFOLD_U13_RANGES = [[65,90,1,32],[192,214,1,32],[216,222,1,32],[256,302,2,1],[306,310,2,1],[313,327,2,1],[330,374,2,1],[377,381,2,1],[416,420,2,1],[459,475,2,1],[478,494,2,1],[504,542,2,1],[546,562,2,1],[582,590,2,1],[904,906,1,37],[913,929,1,32],[931,939,1,32],[984,1006,2,1],[1021,1023,1,-130],[1024,1039,1,80],[1040,1071,1,32],[1120,1152,2,1],[1162,1214,2,1],[1217,1229,2,1],[1232,1326,2,1],[1329,1366,1,48],[4256,4293,1,7264],[5112,5117,1,-8],[7312,7354,1,-3008],[7357,7359,1,-3008],[7680,7828,2,1],[7840,7934,2,1],[7944,7951,1,-8],[7960,7965,1,-8],[7976,7983,1,-8],[7992,7999,1,-8],[8008,8013,1,-8],[8025,8031,2,-8],[8040,8047,1,-8],[8136,8139,1,-86],[8544,8559,1,16],[9398,9423,1,26],[11264,11310,1,48],[11367,11371,2,1],[11392,11490,2,1],[42560,42604,2,1],[42624,42650,2,1],[42786,42798,2,1],[42802,42862,2,1],[42878,42886,2,1],[42902,42920,2,1],[42932,42942,2,1],[43888,43967,1,-38864],[65313,65338,1,32],[66560,66599,1,40],[66736,66771,1,40],[68736,68786,1,64],[71840,71871,1,32],[93760,93791,1,32],[125184,125217,1,34]];
+      var CASEFOLD_U13_EXC = [[181,"\u03bc"],[223,"ss"],[304,"i\u0307"],[329,"\u02bcn"],[376,"\u00ff"],[383,"s"],[385,"\u0253"],[386,"\u0183"],[388,"\u0185"],[390,"\u0254"],[391,"\u0188"],[393,"\u0256"],[394,"\u0257"],[395,"\u018c"],[398,"\u01dd"],[399,"\u0259"],[400,"\u025b"],[401,"\u0192"],[403,"\u0260"],[404,"\u0263"],[406,"\u0269"],[407,"\u0268"],[408,"\u0199"],[412,"\u026f"],[413,"\u0272"],[415,"\u0275"],[422,"\u0280"],[423,"\u01a8"],[425,"\u0283"],[428,"\u01ad"],[430,"\u0288"],[431,"\u01b0"],[433,"\u028a"],[434,"\u028b"],[435,"\u01b4"],[437,"\u01b6"],[439,"\u0292"],[440,"\u01b9"],[444,"\u01bd"],[452,"\u01c6"],[453,"\u01c6"],[455,"\u01c9"],[456,"\u01c9"],[458,"\u01cc"],[496,"j\u030c"],[497,"\u01f3"],[498,"\u01f3"],[500,"\u01f5"],[502,"\u0195"],[503,"\u01bf"],[544,"\u019e"],[570,"\u2c65"],[571,"\u023c"],[573,"\u019a"],[574,"\u2c66"],[577,"\u0242"],[579,"\u0180"],[580,"\u0289"],[581,"\u028c"],[837,"\u03b9"],[880,"\u0371"],[882,"\u0373"],[886,"\u0377"],[895,"\u03f3"],[902,"\u03ac"],[908,"\u03cc"],[910,"\u03cd"],[911,"\u03ce"],[912,"\u03b9\u0308\u0301"],[944,"\u03c5\u0308\u0301"],[962,"\u03c3"],[975,"\u03d7"],[976,"\u03b2"],[977,"\u03b8"],[981,"\u03c6"],[982,"\u03c0"],[1008,"\u03ba"],[1009,"\u03c1"],[1012,"\u03b8"],[1013,"\u03b5"],[1015,"\u03f8"],[1017,"\u03f2"],[1018,"\u03fb"],[1216,"\u04cf"],[1415,"\u0565\u0582"],[4295,"\u2d27"],[4301,"\u2d2d"],[7296,"\u0432"],[7297,"\u0434"],[7298,"\u043e"],[7299,"\u0441"],[7300,"\u0442"],[7301,"\u0442"],[7302,"\u044a"],[7303,"\u0463"],[7304,"\ua64b"],[7830,"h\u0331"],[7831,"t\u0308"],[7832,"w\u030a"],[7833,"y\u030a"],[7834,"a\u02be"],[7835,"\u1e61"],[7838,"ss"],[8016,"\u03c5\u0313"],[8018,"\u03c5\u0313\u0300"],[8020,"\u03c5\u0313\u0301"],[8022,"\u03c5\u0313\u0342"],[8064,"\u1f00\u03b9"],[8065,"\u1f01\u03b9"],[8066,"\u1f02\u03b9"],[8067,"\u1f03\u03b9"],[8068,"\u1f04\u03b9"],[8069,"\u1f05\u03b9"],[8070,"\u1f06\u03b9"],[8071,"\u1f07\u03b9"],[8072,"\u1f00\u03b9"],[8073,"\u1f01\u03b9"],[8074,"\u1f02\u03b9"],[8075,"\u1f03\u03b9"],[8076,"\u1f04\u03b9"],[8077,"\u1f05\u03b9"],[8078,"\u1f06\u03b9"],[8079,"\u1f07\u03b9"],[8080,"\u1f20\u03b9"],[8081,"\u1f21\u03b9"],[8082,"\u1f22\u03b9"],[8083,"\u1f23\u03b9"],[8084,"\u1f24\u03b9"],[8085,"\u1f25\u03b9"],[8086,"\u1f26\u03b9"],[8087,"\u1f27\u03b9"],[8088,"\u1f20\u03b9"],[8089,"\u1f21\u03b9"],[8090,"\u1f22\u03b9"],[8091,"\u1f23\u03b9"],[8092,"\u1f24\u03b9"],[8093,"\u1f25\u03b9"],[8094,"\u1f26\u03b9"],[8095,"\u1f27\u03b9"],[8096,"\u1f60\u03b9"],[8097,"\u1f61\u03b9"],[8098,"\u1f62\u03b9"],[8099,"\u1f63\u03b9"],[8100,"\u1f64\u03b9"],[8101,"\u1f65\u03b9"],[8102,"\u1f66\u03b9"],[8103,"\u1f67\u03b9"],[8104,"\u1f60\u03b9"],[8105,"\u1f61\u03b9"],[8106,"\u1f62\u03b9"],[8107,"\u1f63\u03b9"],[8108,"\u1f64\u03b9"],[8109,"\u1f65\u03b9"],[8110,"\u1f66\u03b9"],[8111,"\u1f67\u03b9"],[8114,"\u1f70\u03b9"],[8115,"\u03b1\u03b9"],[8116,"\u03ac\u03b9"],[8118,"\u03b1\u0342"],[8119,"\u03b1\u0342\u03b9"],[8120,"\u1fb0"],[8121,"\u1fb1"],[8122,"\u1f70"],[8123,"\u1f71"],[8124,"\u03b1\u03b9"],[8126,"\u03b9"],[8130,"\u1f74\u03b9"],[8131,"\u03b7\u03b9"],[8132,"\u03ae\u03b9"],[8134,"\u03b7\u0342"],[8135,"\u03b7\u0342\u03b9"],[8140,"\u03b7\u03b9"],[8146,"\u03b9\u0308\u0300"],[8147,"\u03b9\u0308\u0301"],[8150,"\u03b9\u0342"],[8151,"\u03b9\u0308\u0342"],[8152,"\u1fd0"],[8153,"\u1fd1"],[8154,"\u1f76"],[8155,"\u1f77"],[8162,"\u03c5\u0308\u0300"],[8163,"\u03c5\u0308\u0301"],[8164,"\u03c1\u0313"],[8166,"\u03c5\u0342"],[8167,"\u03c5\u0308\u0342"],[8168,"\u1fe0"],[8169,"\u1fe1"],[8170,"\u1f7a"],[8171,"\u1f7b"],[8172,"\u1fe5"],[8178,"\u1f7c\u03b9"],[8179,"\u03c9\u03b9"],[8180,"\u03ce\u03b9"],[8182,"\u03c9\u0342"],[8183,"\u03c9\u0342\u03b9"],[8184,"\u1f78"],[8185,"\u1f79"],[8186,"\u1f7c"],[8187,"\u1f7d"],[8188,"\u03c9\u03b9"],[8486,"\u03c9"],[8490,"k"],[8491,"\u00e5"],[8498,"\u214e"],[8579,"\u2184"],[11360,"\u2c61"],[11362,"\u026b"],[11363,"\u1d7d"],[11364,"\u027d"],[11373,"\u0251"],[11374,"\u0271"],[11375,"\u0250"],[11376,"\u0252"],[11378,"\u2c73"],[11381,"\u2c76"],[11390,"\u023f"],[11391,"\u0240"],[11499,"\u2cec"],[11501,"\u2cee"],[11506,"\u2cf3"],[42873,"\ua77a"],[42875,"\ua77c"],[42877,"\u1d79"],[42891,"\ua78c"],[42893,"\u0265"],[42896,"\ua791"],[42898,"\ua793"],[42922,"\u0266"],[42923,"\u025c"],[42924,"\u0261"],[42925,"\u026c"],[42926,"\u026a"],[42928,"\u029e"],[42929,"\u0287"],[42930,"\u029d"],[42931,"\uab53"],[42946,"\ua7c3"],[42948,"\ua794"],[42949,"\u0282"],[42950,"\u1d8e"],[42951,"\ua7c8"],[42953,"\ua7ca"],[42997,"\ua7f6"],[64256,"ff"],[64257,"fi"],[64258,"fl"],[64259,"ffi"],[64260,"ffl"],[64261,"st"],[64262,"st"],[64275,"\u0574\u0576"],[64276,"\u0574\u0565"],[64277,"\u0574\u056b"],[64278,"\u057e\u0576"],[64279,"\u0574\u056d"]];
+      var CASEFOLD_U13_MAP = (function () {
+        var m = new Map();
+        for (var i = 0; i < CASEFOLD_U13_RANGES.length; i++) {
+          var r = CASEFOLD_U13_RANGES[i];
+          for (var cp = r[0]; cp <= r[1]; cp += r[2]) {
+            m.set(cp, String.fromCodePoint(cp + r[3]));
+          }
+        }
+        for (var j = 0; j < CASEFOLD_U13_EXC.length; j++) {
+          m.set(CASEFOLD_U13_EXC[j][0], CASEFOLD_U13_EXC[j][1]);
+        }
+        return m;
+      })();
+
+      function unicodeCasefold(str) {
+        var chars = Array.from(String(str || ''));
+        var out = '';
+        for (var i = 0; i < chars.length; i++) {
+          var ch = chars[i];
+          var mapped = CASEFOLD_U13_MAP.get(ch.codePointAt(0));
+          out += mapped !== undefined ? mapped : ch;
+        }
+        return out;
+      }
+
+      function isUnicodeWs(ch) {
+        return /^\s$/u.test(ch);
+      }
+
+      function isUnicodeAlnum(ch) {
+        return /^[\p{L}\p{N}]$/u.test(ch);
+      }
+
+      function parseInlines(text) {
+        var s = String(text || '');
+        if (s.indexOf('`') === -1) return s ? [{ kind: 'text', raw: s, content: s }] : [];
+        var spans = [];
+        var n = s.length;
+        var pos = 0;
+        var textStart = 0;
+        while (pos < n) {
+          if (s[pos] !== '`') {
+            pos += 1;
+            continue;
+          }
+          var runEnd = pos;
+          while (runEnd < n && s[runEnd] === '`') runEnd += 1;
+          var tickLen = runEnd - pos;
+          var searchPos = runEnd;
+          var closeStart = -1;
+          while (searchPos < n) {
+            var idx = s.indexOf('`', searchPos);
+            if (idx === -1) break;
+            var cEnd = idx;
+            while (cEnd < n && s[cEnd] === '`') cEnd += 1;
+            if (cEnd - idx === tickLen) {
+              closeStart = idx;
+              break;
+            }
+            searchPos = cEnd;
+          }
+          if (closeStart !== -1) {
+            if (pos > textStart) {
+              var rawTxt = s.slice(textStart, pos);
+              spans.push({ kind: 'text', raw: rawTxt, content: rawTxt });
+            }
+            var rawCode = s.slice(pos, closeStart + tickLen);
+            var inner = s.slice(runEnd, closeStart);
+            spans.push({ kind: 'code', raw: rawCode, content: inner });
+            pos = closeStart + tickLen;
+            textStart = pos;
+          } else {
+            pos = runEnd;
+          }
+        }
+        if (textStart < n) {
+          var tailTxt = s.slice(textStart);
+          spans.push({ kind: 'text', raw: tailTxt, content: tailTxt });
+        }
+        return spans;
+      }
+
+      function decodeHtmlEntities(t) {
+        if (t.indexOf('&') === -1) return t;
+        var named = {
+          amp: '&', AMP: '&', lt: '<', LT: '<', gt: '>', GT: '>',
+          quot: '"', QUOT: '"', apos: "'", nbsp: '\u00a0',
+          sol: '/', bsol: '\\', lowbar: '_', colon: ':'
+        };
+        return t.replace(/&(#[xX][0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, function (m, body) {
+          if (body[0] === '#') {
+            var cp = body[1] === 'x' || body[1] === 'X'
+              ? parseInt(body.slice(2), 16)
+              : parseInt(body.slice(1), 10);
+            if (Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
+              return String.fromCodePoint(cp);
+            }
+            return m;
+          }
+          return Object.prototype.hasOwnProperty.call(named, body) ? named[body] : m;
+        });
+      }
+
+      function stripAsteriskEmphasis(str) {
+        if (str.indexOf('*') === -1) return str;
+        var chars = Array.from(str);
+        var n = chars.length;
+        var runs = [];
+        var i = 0;
+        while (i < n) {
+          if (chars[i] === '*') {
+            var j = i;
+            while (j < n && chars[j] === '*') j += 1;
+            var before = i > 0 ? chars[i - 1] : ' ';
+            var after = j < n ? chars[j] : ' ';
+            var bWs = isUnicodeWs(before);
+            var aWs = isUnicodeWs(after);
+            var bPunct = !bWs && !isUnicodeAlnum(before);
+            var aPunct = !aWs && !isUnicodeAlnum(after);
+            var leftFlank = !aWs && (!aPunct || bWs || bPunct);
+            var rightFlank = !bWs && (!bPunct || aWs || aPunct);
+            runs.push([i, j - i, j - i, leftFlank, rightFlank]);
+            i = j;
+          } else {
+            i += 1;
+          }
+        }
+        if (runs.length < 2) return str;
+        var removeMask = new Array(n).fill(false);
+        var openStack = [];
+        for (var idx = 0; idx < runs.length; idx++) {
+          var run = runs[idx];
+          if (run[4]) {
+            while (run[2] > 0) {
+              var matchedPos = -1;
+              for (var k = openStack.length - 1; k >= 0; k--) {
+                var op = runs[openStack[k]];
+                if (op[2] <= 0) continue;
+                if ((op[3] && op[4]) || (run[3] && run[4])) {
+                  var tot = op[1] + run[1];
+                  if (tot % 3 === 0 && (op[1] % 3 !== 0 || run[1] % 3 !== 0)) continue;
+                }
+                matchedPos = k;
+                break;
+              }
+              if (matchedPos === -1) break;
+              var opMatch = runs[openStack[matchedPos]];
+              var use = (opMatch[2] >= 2 && run[2] >= 2) ? 2 : 1;
+              var opEnd = opMatch[0] + opMatch[2];
+              for (var p1 = opEnd - use; p1 < opEnd; p1++) removeMask[p1] = true;
+              var clStart = run[0] + (run[1] - run[2]);
+              for (var p2 = clStart; p2 < clStart + use; p2++) removeMask[p2] = true;
+              opMatch[2] -= use;
+              run[2] -= use;
+              openStack.splice(matchedPos + 1);
+              if (opMatch[2] === 0) openStack.splice(matchedPos, 1);
+            }
+          }
+          if (run[3] && run[2] > 0) openStack.push(idx);
+        }
+        var out = '';
+        for (var idx2 = 0; idx2 < n; idx2++) {
+          if (!removeMask[idx2]) out += chars[idx2];
+        }
+        return out;
+      }
+
+      function stripUnderscoreEmphasis(str) {
+        if (str.indexOf('_') === -1) return str;
+        var s = str;
+        for (var pass = 0; pass < 4; pass++) {
+          var prev = s;
+          var chars = Array.from(s);
+          var n = chars.length;
+          var out = [];
+          var i = 0;
+          while (i < n) {
+            if (chars[i] === '_') {
+              var j = i;
+              while (j < n && chars[j] === '_') j += 1;
+              var runLen = j - i;
+              var before = i > 0 ? chars[i - 1] : ' ';
+              if ((runLen === 1 || runLen === 2) && !isUnicodeAlnum(before)) {
+                var pos = j;
+                var found = -1;
+                while (pos < n) {
+                  var k = -1;
+                  for (var p = pos; p <= n - runLen; p++) {
+                    if (chars[p] === '_' && (runLen === 1 || chars[p + 1] === '_')) {
+                      k = p;
+                      break;
+                    }
+                  }
+                  if (k === -1) break;
+                  var endK = k + runLen;
+                  var leftOk = (k === j) || (chars[k - 1] !== '_');
+                  var rightOk = (endK === n) || (chars[endK] !== '_' && !isUnicodeAlnum(chars[endK]));
+                  var hasNewline = false;
+                  for (var q = j; q < k; q++) {
+                    if (chars[q] === '\n') { hasNewline = true; break; }
+                  }
+                  if (leftOk && rightOk && k > j && !hasNewline) {
+                    found = k;
+                    break;
+                  }
+                  pos = k + 1;
+                }
+                if (found !== -1) {
+                  for (var p3 = j; p3 < found; p3++) out.push(chars[p3]);
+                  i = found + runLen;
+                  continue;
+                }
+              }
+              for (var p4 = i; p4 < j; p4++) out.push(chars[p4]);
+              i = j;
+            } else {
+              out.push(chars[i]);
+              i += 1;
+            }
+          }
+          s = out.join('');
+          if (s === prev) break;
+        }
+        return s;
+      }
+
+      function renderHeaderVisibleText(line) {
+        var shield = [
+          ['*', '\ue001'],
+          ['_', '\ue002'],
+          ['<', '\ue003'],
+          ['&', '\ue004'],
+          ['[', '\ue005'],
+          [']', '\ue006']
+        ];
+        var cleaned = String(line || '').replace(/<!--[\s\S]*?-->/g, '');
+        var spans = parseInlines(cleaned);
+        var parts = [];
+        for (var i = 0; i < spans.length; i++) {
+          var sp = spans[i];
+          if (sp.kind === 'code') {
+            var c = sp.content;
+            for (var j = 0; j < shield.length; j++) {
+              c = c.split(shield[j][0]).join(shield[j][1]);
+            }
+            parts.push(c);
+          } else {
+            var t = sp.raw;
+            t = t.replace(/\[([^\]\r\n]+)\]\([^)\r\n]*\)/g, '$1');
+            var pairedHtmlTagRe = /<(a|abbr|b|bdi|bdo|cite|code|data|del|dfn|em|font|i|ins|kbd|mark|q|rp|rt|ruby|s|samp|small|span|strong|sub|sup|time|u|var)(?:\s+[^<>\r\n]*)?>([\s\S]*?)<\/\1\s*>/gi;
+            var prevT;
+            do {
+              prevT = t;
+              t = t.replace(pairedHtmlTagRe, '$2');
+            } while (t !== prevT);
+            t = t.replace(/<(?:br|wbr)(?:\s+[^<>\r\n]*)?\/?>/gi, '');
+            t = decodeHtmlEntities(t);
+            parts.push(t);
+          }
+        }
+        var s = parts.join('');
+        s = stripAsteriskEmphasis(s);
+        s = s.replace(/\*\*([^*\r\n]+?[:：])\*\*/g, '$1');
+        s = stripUnderscoreEmphasis(s);
+        for (var k = 0; k < shield.length; k++) {
+          s = s.split(shield[k][1]).join(shield[k][0]);
+        }
+        return s;
+      }
+
+      function stripOuterMarkdown(raw) {
+        var s = String(raw || '').trim();
+        while (s.length >= 2) {
+          if (s.startsWith('`') && s.endsWith('`')) {
+            var inner = s.slice(1, -1);
+            if (inner.trim().length > 0 && inner.indexOf('`') === -1) {
+              s = inner.trim();
+            }
+            break;
+          }
+          var next = s;
+          var m3s = s.match(/^\*\*\*([^\s*](?:[^*]*[^\s*])?)\*\*\*$/);
+          var m2s = !m3s && s.match(/^\*\*([^\s*](?:[^*]*[^\s*])?)\*\*$/);
+          var m1s = !m3s && !m2s && s.match(/^\*([^\s*](?:[^*]*[^\s*])?)\*$/);
+          var m3u = !m3s && !m2s && !m1s && s.match(/^___([^\s_](?:[^_]*[^\s_])?)___$/);
+          var m2u = !m3s && !m2s && !m1s && !m3u && s.match(/^__([^\s_](?:[^_]*[^\s_])?)__$/);
+          var m1u = !m3s && !m2s && !m1s && !m3u && !m2u && s.match(/^_([^\s_](?:[^_]*[^\s_])?)_$/);
+          if (m3s) next = m3s[1].trim();
+          else if (m2s) next = m2s[1].trim();
+          else if (m1s) next = m1s[1].trim();
+          else if (m3u) next = m3u[1].trim();
+          else if (m2u) next = m2u[1].trim();
+          else if (m1u) next = m1u[1].trim();
+          if (next === s) break;
+          s = next;
+        }
+        return s;
+      }
+
+      function extractScopeAnchorDetailed(cleanText) {
+        var lines = String(cleanText || '').split('\n');
+        var found = [];
+        var seenCi = new Set();
+        for (var i = 0; i < lines.length; i++) {
+          var ln = lines[i];
+          if (/^\s*#{2,6}(?:\s|$)/.test(ln)) break;
+          var rawLine = ln.replace(/^\s*(?:>\s*)+/, '').trim();
+          if (!rawLine) continue;
+          var s = renderHeaderVisibleText(rawLine).trim();
+          var m = s.match(/^(?:[-*+]\s+)?(?:路径锚点|项目路径标识|Scope\s*Anchor)\s*[:：]\s*(.*)$/i);
+          if (!m) continue;
+          var val = m[1].replace(/^[ \t`*]+|[ \t`*]+$/g, '');
+          if (!val || isAnchorPlaceholder(val)) continue;
+          var key = unicodeCasefold(val);
+          if (!seenCi.has(key)) {
+            seenCi.add(key);
+            found.push(val);
+          }
+        }
+        if (found.length > 1) {
+          return {
+            anchor: '',
+            issues: ['入口存在多个相互矛盾的路径锚点声明（' + found.slice(0, 4).join(' / ') + '），请仅保留唯一有效路径锚点']
+          };
+        }
+        return {
+          anchor: found.length === 1 ? found[0] : '',
+          issues: []
+        };
+      }
+
+      function buildA003Check(docType, bytes) {
+        var kb = (bytes / 1024).toFixed(1);
+        if (docType === 'agents') {
+          if (bytes <= 15 * 1024) {
+            return {
+              code: 'A003',
+              title: '入口体积分级门控（软线 15 KB / 硬线 25 KB）',
+              status: 'pass',
+              detail: '当前 ' + kb + ' KB（≤ 15 KB 软线，健康）'
+            };
+          }
+          if (bytes <= 25 * 1024) {
+            return {
+              code: 'A003',
+              title: '入口体积分级门控（软线 15 KB / 硬线 25 KB）',
+              status: 'warn',
+              detail: '当前 ' + kb + ' KB（已超 15 KB 软预警线，硬红线 25 KB，建议精简 §3 或迁出 §3.5）'
+            };
+          }
+          return {
+            code: 'A003',
+            title: '入口体积分级门控（软线 15 KB / 硬线 25 KB）',
+            status: 'fail',
+            detail: '当前 ' + kb + ' KB（已超 25 KB 硬红线，请运行 archive_status.py 归档旧决策或旧快照）'
+          };
+        }
+        if (docType === 'root_agents') {
+          return {
+            code: 'A003',
+            title: '根索引体积 ≤ 25 KB',
+            status: bytes <= 25 * 1024 ? 'pass' : 'warn',
+            detail: bytes <= 25 * 1024
+              ? ('当前 ' + kb + ' KB（上限 25 KB）')
+              : ('当前 ' + kb + ' KB（已超 25 KB 建议上限，请保持根索引精简）')
+          };
+        }
+        if (docType === 'card_index') {
+          if (bytes <= 10 * 1024) {
+            return {
+              code: 'A003',
+              title: '任务卡索引体积（软线 10 KB）',
+              status: 'pass',
+              detail: '当前 ' + kb + ' KB（≤ 10 KB 软线，健康）'
+            };
+          }
+          if (bytes <= 15 * 1024) {
+            return {
+              code: 'A003',
+              title: '任务卡索引体积（软线 10 KB）',
+              status: 'warn',
+              detail: '当前 ' + kb + ' KB（已超 10 KB 软预警线，建议精简表内细节）'
+            };
+          }
+          return {
+            code: 'A003',
+            title: '任务卡索引体积（软线 10 KB）',
+            status: 'warn',
+            detail: '当前 ' + kb + ' KB（已超 15 KB，建议运行 archive_status.py --archive-cards 与 sync_board.py --recent-closed 归档旧批）'
+          };
+        }
+        return null;
+      }
+
+      function makeScopeAnchorBar(anchor) {
+        if (!anchor) return null;
+        var bar = el('div', 'anchor-bar');
+        var btn = el('button', 'anchor-badge');
+        btn.type = 'button';
+        btn.setAttribute('data-role', 'scope-anchor-badge');
+        btn.setAttribute('data-action', 'copy-scope-anchor');
+        btn.setAttribute('data-anchor', anchor);
+        btn.title = '点击复制路径锚点：' + anchor;
+        btn.appendChild(el('span', '', '☁️ 路径锚点：' + anchor));
+        btn.appendChild(el('span', 'anchor-badge-copy', '复制'));
+        btn.addEventListener('click', function () {
+          copyText(anchor, '路径锚点');
+        });
+        bar.appendChild(btn);
+        return bar;
+      }
+
+      function makeCarrierChip(carrier, valid) {
+        if (!carrier) return el('span', 'sub', '—');
+        if (!valid) return el('span', 'chip danger', '⚠️ ' + carrier);
+        if (carrier === '本地') return el('span', 'chip', '💻 本地');
+        if (carrier === '云端沙箱') return el('span', 'chip brand', '☁️ 云端沙箱');
+        if (carrier === '双端') return el('span', 'chip ok', '🔁 双端');
+        return el('span', 'chip danger', '⚠️ ' + carrier);
+      }
+
       function isSubstantiveBlocker(val) {
         var cleaned = String(val || '').replace(/[*`]/g, '').replace(/[。.;；\s]+$/g, '').trim();
         if (!cleaned || isPlaceholderText(cleaned)) return false;
         var low = cleaned.toLowerCase();
-        var noneSet = { '无':1, '暂无':1, '没有':1, '无阻塞':1, none:1, nil:1, 'n/a':1, na:1, '-':1, '--':1, '—':1 };
-        return !noneSet[low];
+        var noneSet = new Set(['无', '暂无', '没有', '无阻塞', 'none', 'nil', 'n/a', 'na', '-', '--', '—']);
+        return !noneSet.has(low);
       }
 
       function computeStats(items, foldedCount) {
@@ -886,7 +1334,7 @@
         return m ? parseInt(m[1], 10) : 0;
       }
 
-      var EMPTY_CELL_SET = { '':1, '-':1, '--':1, '—':1, '–':1, '无':1, none:1, nil:1, 'n/a':1, na:1 };
+      var EMPTY_CELL_SET = new Set(['', '-', '--', '—', '–', '无', 'none', 'nil', 'n/a', 'na']);
 
       function extractDecisionIds(raw) {
         var matches = String(raw || '').match(/\bD-\d+\b/gi) || [];
@@ -899,7 +1347,7 @@
       }
 
       function isEmptyCell(raw) {
-        return Boolean(EMPTY_CELL_SET[String(raw || '').replace(/[*`\s]/g, '').toLowerCase()]);
+        return EMPTY_CELL_SET.has(String(raw || '').replace(/[*`\s]/g, '').toLowerCase());
       }
 
       function renderStatusDistribution(stats) {
@@ -975,6 +1423,7 @@
 
       function renderAgents(text, clean, bytes) {
         var todos = (clean.match(/【待填[^】]*】/g) || []).length;
+        var anchorInfo = extractScopeAnchorDetailed(clean);
 
         // TL;DR + Blocker
         var topBlock = clean.split(/\n##\s+1\./)[0] || '';
@@ -1336,10 +1785,13 @@
           { code: 'H004', title: 'TL;DR 速读区已填写', status: h004Ok ? 'pass' : 'fail', detail: h004Ok ? ('已填写 ' + tldrLines.length + ' 条要点') : '缺少 TL;DR 或含【待填】占位符' },
           { code: 'H008', title: '§4 任务看板存在真实条目', status: h008Ok ? 'pass' : 'fail', detail: h008Detail },
           { code: 'A001', title: '§3.5 决策登记表存在', status: hasDecSec ? 'pass' : 'warn', detail: a001Detail },
-          { code: 'A003', title: '入口体积 ≤ 25 KB', status: bytes <= 25 * 1024 ? 'pass' : 'warn', detail: (bytes / 1024).toFixed(1) + ' KB（上限 25 KB）' },
+          buildA003Check('agents', bytes),
           { code: 'A013', title: '§3.5 决策 ID 无重复且取代链自洽', status: a013Ok ? 'pass' : 'warn', detail: a013Ok ? a013OkDetail : a013Parts.join('；') },
           { code: 'A014', title: '剩余【待填】占位符巡检', status: todos === 0 ? 'pass' : 'warn', detail: todos === 0 ? '0 处未填占位符' : ('发现 ' + todos + ' 处【待填】') }
         ];
+        if (anchorInfo.issues.length > 0) {
+          checks.push({ code: 'ANCHOR', title: '路径锚点唯一性', status: 'warn', detail: anchorInfo.issues[0] });
+        }
         renderHealthBar(checks);
 
         // 1. KPI + Status Distribution + Progress Bar
@@ -1402,6 +1854,8 @@
         tldrHd.appendChild(el('div', 'card-title', '⚡ TL;DR 进门速读'));
         tldrHd.appendChild(el('span', hasBlocker ? 'chip danger' : 'chip ok', hasBlocker ? '🚧 存在阻塞项' : '✅ 当前无阻塞'));
         tldrCard.appendChild(tldrHd);
+        var agentsAnchorBar = makeScopeAnchorBar(anchorInfo.anchor);
+        if (agentsAnchorBar) tldrCard.appendChild(agentsAnchorBar);
         if (hasBlocker) {
           tldrCard.appendChild(el('div', 'blocker-banner', '🚧 阻塞警报：' + blockerText));
         }
@@ -1680,6 +2134,7 @@
 
       function renderRootAgents(text, clean, bytes) {
         var todos = (clean.match(/【待填[^】]*】/g) || []).length;
+        var anchorInfo = extractScopeAnchorDetailed(clean);
         var secProj = extractSection(clean, /^当前课题/);
         var proj = { name: '', stage: '', nextDep: '', blocker: '', hasBlocker: false };
         secProj.split('\n').forEach(function (line) {
@@ -1720,9 +2175,12 @@
         var rootChecks = [
           { code: 'H004', title: '当前课题概况已填写', status: h004Ok ? 'pass' : 'fail', detail: h004Ok ? ('课题：' + proj.name) : '缺少当前课题信息或含【待填】' },
           { code: 'H008', title: '线目录索引非空', status: lineItems.length > 0 ? 'pass' : 'fail', detail: lineItems.length > 0 ? ('共 ' + lineItems.length + ' 条工作线') : '线目录索引为空或仅含占位示例行' },
-          { code: 'A003', title: '根索引体积 ≤ 25 KB', status: bytes <= 25 * 1024 ? 'pass' : 'warn', detail: (bytes / 1024).toFixed(1) + ' KB（上限 25 KB）' },
+          buildA003Check('root_agents', bytes),
           { code: 'A014', title: '剩余【待填】占位符巡检', status: todos === 0 ? 'pass' : 'warn', detail: todos === 0 ? '0 处未填占位符' : ('发现 ' + todos + ' 处【待填】') }
         ];
+        if (anchorInfo.issues.length > 0) {
+          rootChecks.push({ code: 'ANCHOR', title: '路径锚点唯一性', status: 'warn', detail: anchorInfo.issues[0] });
+        }
         if (tbl.hasSplitTable) {
           rootChecks.push({ code: 'TABLE', title: '线目录索引表完整性', status: 'warn', detail: '检测到表后存在 ' + tbl.splitRows + ' 行未合并表格行，请核对是否被空行截断' });
         }
@@ -1734,6 +2192,8 @@
         pHd.appendChild(el('div', 'card-title', '🌐 多线课题根索引 · ' + (proj.name || '未命名课题')));
         pHd.appendChild(el('span', proj.hasBlocker ? 'chip danger' : 'chip ok', proj.hasBlocker ? '🚧 存在跨线阻塞' : '✅ 跨线无阻塞'));
         pCard.appendChild(pHd);
+        var rootAnchorBar = makeScopeAnchorBar(anchorInfo.anchor);
+        if (rootAnchorBar) pCard.appendChild(rootAnchorBar);
         if (proj.hasBlocker) {
           pCard.appendChild(el('div', 'blocker-banner', '🚧 跨线阻塞：' + proj.blocker));
         }
@@ -1848,14 +2308,27 @@
         var todos = (clean.match(/【待填[^】]*】/g) || []).length;
         var secList = extractSection(clean, /^任务卡清单/);
         var tbl = parseMarkdownTable(secList || clean);
+        var normHeaders = tbl.headers.map(function (h) { return h.replace(/[*`\s]/g, ''); });
+        var findIdxCol = function (re, fb) {
+          for (var hi = 0; hi < normHeaders.length; hi++) { if (re.test(normHeaders[hi])) return hi; }
+          return fb;
+        };
+        var idIdx = findIdxCol(/^编号$|^ID$/i, 0);
+        var titleIdx = findIdxCol(/任务名|标题|名称/, 1);
+        var statusIdx = findIdxCol(/状态/, 2);
+        var depIdx = findIdxCol(/依赖/, 3);
+        var carrierIdx = findIdxCol(/运行载体|载体/, -1);
+        var fileIdx = findIdxCol(/文件|路径|链接|原生任务卡/, carrierIdx !== -1 ? Math.max(4, tbl.headers.length - 1) : 4);
+
         var allCards = [];
         var foldedSummary = null;
         tbl.rows.forEach(function (r) {
-          var id = (r[0] || '').replace(/[`*]/g, '').trim();
-          var title = (r[1] || '').replace(/\*\*/g, '').trim();
-          var status = (r[2] || '').trim();
-          var dep = (r[3] || '').trim();
-          var fileInfo = extractLinkOrPath(r[4] || '');
+          var id = (r[idIdx] || '').replace(/[`*]/g, '').trim();
+          var title = (r[titleIdx] || '').replace(/\*\*/g, '').trim();
+          var status = (r[statusIdx] || '').trim();
+          var dep = (r[depIdx] || '').trim();
+          var fileCell = r[fileIdx] || '';
+          var fileInfo = extractLinkOrPath(fileCell);
           var isCardId = /^T\d+[a-z]?$/i.test(id);
           var isFoldedRow =
             !isPlaceholderText(title) &&
@@ -1864,7 +2337,7 @@
               (!isCardId && /(?:归档汇总|折叠汇总)/.test(id + ' ' + title)));
           if (isFoldedRow) {
             var fCount = extractFoldedCount(title + ' ' + id + ' ' + status);
-            var fPath = extractValidMdPath(r[4] || '') || (isValidMdPath(fileInfo.path) ? fileInfo.path : '');
+            var fPath = extractValidMdPath(fileCell) || (isValidMdPath(fileInfo.path) ? fileInfo.path : '');
             var fLabel = title || id;
             if (!foldedSummary) {
               foldedSummary = { count: fCount, path: fPath, label: fLabel };
@@ -1875,12 +2348,18 @@
             return;
           }
           var bucket = classifyStatus(status, false);
+          var rawCarrier = carrierIdx !== -1 ? stripOuterMarkdown(r[carrierIdx] || '') : '';
+          var hasCarrierVal = Boolean(rawCarrier) && !EMPTY_CELL_SET.has(rawCarrier.toLowerCase()) && !isPlaceholderText(rawCarrier);
+          var carrier = hasCarrierVal ? rawCarrier : '';
+          var carrierValid = !hasCarrierVal || VALID_CARRIERS.has(carrier);
           allCards.push({
             id: id,
             title: title,
             status: status,
             bucket: bucket,
             dep: dep,
+            carrier: carrier,
+            carrierValid: carrierValid,
             fileLabel: fileInfo.label,
             filePath: fileInfo.path,
             isPlaceholder: isPlaceholderText(title) || /^T[xyz]$/i.test(id)
@@ -1888,6 +2367,18 @@
         });
         var cards = allCards.filter(function (c) { return !c.isPlaceholder; });
         var templateCount = allCards.length - cards.length;
+        var hasCarrier = cards.some(function (c) { return Boolean(c.carrier); });
+        var invalidCarriers = cards.filter(function (c) { return c.carrier && !c.carrierValid; });
+        var carrierCounts = { '本地': 0, '云端沙箱': 0, '双端': 0, invalid: 0 };
+        cards.forEach(function (c) {
+          if (!c.carrier) return;
+          if (c.carrierValid && Object.prototype.hasOwnProperty.call(carrierCounts, c.carrier)) carrierCounts[c.carrier] += 1;
+          else carrierCounts.invalid += 1;
+        });
+        var validCarrierFilters = new Set(['all', '本地', '云端沙箱', '双端']);
+        if (carrierCounts.invalid > 0) validCarrierFilters.add('invalid');
+        if (!hasCarrier || !validCarrierFilters.has(state.carrierFilter)) state.carrierFilter = 'all';
+
         var stats = computeStats(cards, foldedSummary ? foldedSummary.count : 0);
         var hasSync = /<!--\s*cards:start\s*-->/.test(noFences) && /<!--\s*cards:end\s*-->/.test(noFences);
         var hasFoldedSummary = Boolean(foldedSummary);
@@ -1900,10 +2391,14 @@
 
         var idxChecks = [
           { code: 'H008', title: '任务卡清单存在真实条目', status: h008Ok ? 'pass' : 'fail', detail: h008Detail },
-          { code: 'A003', title: '任务卡索引体积 ≤ 15 KB', status: bytes <= 15 * 1024 ? 'pass' : 'warn', detail: (bytes / 1024).toFixed(1) + ' KB（上限 15 KB）' },
+          buildA003Check('card_index', bytes),
           { code: 'SYNC', title: '包含 sync_board cards 同步标记', status: hasSync ? 'pass' : 'warn', detail: hasSync ? '支持 sync_board.py 自动刷新' : '未发现 cards:start/end 标记' },
           { code: 'A014', title: '剩余【待填】占位符巡检', status: todos === 0 ? 'pass' : 'warn', detail: todos === 0 ? '0 处未填占位符' : ('发现 ' + todos + ' 处【待填】') }
         ];
+        if (invalidCarriers.length > 0) {
+          var invDesc = invalidCarriers.slice(0, 4).map(function (x) { return (x.id ? x.id + '=' : '') + x.carrier; }).join('、');
+          idxChecks.push({ code: 'CARRIER', title: '运行载体枚举合法性', status: 'warn', detail: '发现 ' + invalidCarriers.length + ' 条非法运行载体标注（' + invDesc + '；允许值：本地 / 云端沙箱 / 双端）' });
+        }
         if (tbl.hasSplitTable) {
           idxChecks.push({ code: 'TABLE', title: '任务卡清单表完整性', status: 'warn', detail: '检测到表后存在 ' + tbl.splitRows + ' 行未合并表格行，请核对是否被空行截断以免漏计' });
         }
@@ -2003,12 +2498,38 @@
         });
         listCard.appendChild(filterBar);
 
+        if (hasCarrier) {
+          var carrierBar = el('div', 'filter-bar');
+          carrierBar.setAttribute('data-role', 'carrier-filter-bar');
+          carrierBar.style.marginBottom = '10px';
+          var carrierOpts = [
+            ['all', '全部载体'],
+            ['本地', '💻 本地 (' + carrierCounts['本地'] + ')'],
+            ['云端沙箱', '☁️ 云端沙箱 (' + carrierCounts['云端沙箱'] + ')'],
+            ['双端', '🔁 双端 (' + carrierCounts['双端'] + ')']
+          ];
+          if (carrierCounts.invalid > 0) {
+            carrierOpts.push(['invalid', '⚠️ 非法 (' + carrierCounts.invalid + ')']);
+          }
+          carrierOpts.forEach(function (opt) {
+            var cb = el('button', 'filter-btn' + (state.carrierFilter === opt[0] ? ' active' : ''), opt[1]);
+            cb.type = 'button';
+            cb.setAttribute('data-carrier-filter', opt[0]);
+            cb.addEventListener('click', function () { state.carrierFilter = opt[0]; render(); });
+            carrierBar.appendChild(cb);
+          });
+          listCard.appendChild(carrierBar);
+        }
+
         var filtered = cards.filter(function (c) {
-          if (state.cardFilter === 'all') return true;
-          if (state.cardFilter === 'open') return c.bucket !== 'done' && c.bucket !== 'archived';
-          if (state.cardFilter === 'review') return c.bucket === 'waiting_review';
-          if (state.cardFilter === 'done') return c.bucket === 'done';
-          return true;
+          var okStatus = true;
+          if (state.cardFilter === 'open') okStatus = c.bucket !== 'done' && c.bucket !== 'archived';
+          else if (state.cardFilter === 'review') okStatus = c.bucket === 'waiting_review';
+          else if (state.cardFilter === 'done') okStatus = c.bucket === 'done';
+          if (!okStatus) return false;
+          if (!hasCarrier || state.carrierFilter === 'all') return true;
+          if (state.carrierFilter === 'invalid') return Boolean(c.carrier) && !c.carrierValid;
+          return c.carrier === state.carrierFilter;
         });
 
         if (filtered.length === 0) {
@@ -2021,7 +2542,10 @@
           var wrap = el('div', 'table-wrap');
           var table = el('table', 'responsive-cards-table');
           var thead = el('thead'), trH = el('tr');
-          ['编号', '任务名', '状态', '依赖', '原生任务卡'].forEach(function (h) { trH.appendChild(el('th', '', h)); });
+          var colHeaders = hasCarrier
+            ? ['编号', '任务名', '状态', '依赖', '运行载体', '原生任务卡']
+            : ['编号', '任务名', '状态', '依赖', '原生任务卡'];
+          colHeaders.forEach(function (h) { trH.appendChild(el('th', '', h)); });
           thead.appendChild(trH); table.appendChild(thead);
           var tbody = el('tbody');
           filtered.forEach(function (c) {
@@ -2039,6 +2563,12 @@
             var tdDep = el('td', '', c.dep || '无');
             tdDep.setAttribute('data-label', '依赖');
             tr.appendChild(tdDep);
+            if (hasCarrier) {
+              var tdCar = el('td');
+              tdCar.setAttribute('data-label', '运行载体');
+              tdCar.appendChild(makeCarrierChip(c.carrier, c.carrierValid));
+              tr.appendChild(tdCar);
+            }
             var tdFile = el('td');
             tdFile.setAttribute('data-label', '文件');
             var actRow = el('div', 'chip-row');
@@ -2122,17 +2652,22 @@
         agents: {
           name: 'AGENTS.md',
           path: 'AGENTS.md',
-          text: '# AGENTS.md — 线级项目入口\n\n> ⚡ **TL;DR（进门速读）**\n> - **当前阶段**：T1–T4 已收口，T5 跨家族复核待主控触发，T6 执行中\n> - **下一步**：主控触发 T5 异家族复核并在 PASS 后同步收口\n> - **阻塞**：无\n\n## 3. 现在在哪\n- ✅ 2026-12-10：完成数据底座盘点与口径锁死（D-01、D-03），T1–T2 收口\n- ✅ 2026-12-14：完成核心模型基线与消融显著性检验（T3、T4），均获跨家族复核 PASS\n- ⏳ 2026-12-18：T5 论文主表与对比图已置 🟡待复核，T6 终稿校对推进中\n\n## 3.5 决策登记表\n| ID | 状态 | 决策 | 取值/口径 | 理由 | 日期 | 证据文档 | 取代了谁 | 被谁取代 |\n|---|---|---|---|---|---|---|---|---|\n| D-01 | ACTIVE | 主评估指标与随机种子 | Macro-F1 + 5-fold CV (seed=42) | 保证跨实验与跨模型可复现 | 2026-12-10 | STATUS.md | D-02 | -- |\n| D-02 | SUPERSEDED | 早期 80/20 单次切分 | 单次切分评估 | 样本方差偏大，已由 5 折交叉验证取代 | 2026-12-08 | STATUS.md | -- | D-01 |\n| D-03 | ACTIVE | 头条数字强制跨家族独立复核 | 执行方与复核方模型家族集合严格互斥 | 消除同源模型盲区与自说自话 | 2026-12-12 | 协作规矩.md | -- | -- |\n\n## 4. 下一步任务看板\n- [x] **T1 数据底座盘点与哈希指纹建账** —— ✅已收口\n- [x] **T2 特征工程管线与只读边界核验** —— ✅已收口\n- [x] **T3 核心基线模型与 5 折交叉验证** —— ✅已收口\n- [x] **T4 消融实验与统计显著性检验** —— ✅已收口\n- [ ] **T5 论文主表与核心对比图生成** —— 🟡待复核\n- [ ] **T6 终稿全文校验与投稿打包** —— ⏳执行中\n- [ ] **T7 开源复现脚本与文档整理** —— ⬜可派\n\n## 5. 铁律 / 约定\n1. **原始数据集严格只读**：任何脚本不得覆写 `data/raw/`，重型中间产物统一写往工作区外 `scratch/`。\n2. **口径参数单一来源**：采样窗口与分层阈值唯一定义于 `config.json`，禁止脚本硬编码。\n3. **信任但验证**：头条数字未获跨家族复核 PASS 前标“待验，下游不得启用”。'
+          text: '# AGENTS.md — 线级项目入口\n\n> **路径锚点**：demo-research/01_main\n\n> ⚡ **TL;DR（进门速读）**\n> - **当前阶段**：T1–T4 已收口，T5 跨家族复核待主控触发，T6 执行中\n> - **下一步**：主控触发 T5 异家族复核并在 PASS 后同步收口\n> - **阻塞**：无\n\n## 3. 现在在哪\n- ✅ 2026-12-10：完成数据底座盘点与口径锁死（D-01、D-03），T1–T2 收口\n- ✅ 2026-12-14：完成核心模型基线与消融显著性检验（T3、T4），均获跨家族复核 PASS\n- ⏳ 2026-12-18：T5 论文主表与对比图已置 🟡待复核，T6 终稿校对推进中\n\n## 3.5 决策登记表\n| ID | 状态 | 决策 | 取值/口径 | 理由 | 日期 | 证据文档 | 取代了谁 | 被谁取代 |\n|---|---|---|---|---|---|---|---|---|\n| D-01 | ACTIVE | 主评估指标与随机种子 | Macro-F1 + 5-fold CV (seed=42) | 保证跨实验与跨模型可复现 | 2026-12-10 | STATUS.md | D-02 | -- |\n| D-02 | SUPERSEDED | 早期 80/20 单次切分 | 单次切分评估 | 样本方差偏大，已由 5 折交叉验证取代 | 2026-12-08 | STATUS.md | -- | D-01 |\n| D-03 | ACTIVE | 头条数字强制跨家族独立复核 | 执行方与复核方模型家族集合严格互斥 | 消除同源模型盲区与自说自话 | 2026-12-12 | 协作规矩.md | -- | -- |\n\n## 4. 下一步任务看板\n- [x] **T1 数据底座盘点与哈希指纹建账** —— ✅已收口\n- [x] **T2 特征工程管线与只读边界核验** —— ✅已收口\n- [x] **T3 核心基线模型与 5 折交叉验证** —— ✅已收口\n- [x] **T4 消融实验与统计显著性检验** —— ✅已收口\n- [ ] **T5 论文主表与核心对比图生成** —— 🟡待复核\n- [ ] **T6 终稿全文校验与投稿打包** —— ⏳执行中\n- [ ] **T7 开源复现脚本与文档整理** —— ⬜可派\n\n## 5. 铁律 / 约定\n1. **原始数据集严格只读**：任何脚本不得覆写 `data/raw/`，重型中间产物统一写往工作区外 `scratch/`。\n2. **口径参数单一来源**：采样窗口与分层阈值唯一定义于 `config.json`，禁止脚本硬编码。\n3. **信任但验证**：头条数字未获跨家族复核 PASS 前标“待验，下游不得启用”。'
         },
         cards: {
           name: '任务卡_README.md',
           path: '文档/任务卡_README.md',
           text: '# 任务卡目录索引\n\n## 任务卡清单\n\n<!-- cards:start -->\n| 编号 | 任务名 | 状态 | 依赖 | 文件 |\n|---|---|---|---|---|\n| T1 | 数据底座盘点与哈希指纹建账 | ✅已收口 | 无 | `任务卡/T1_数据底座盘点与哈希指纹建账.md` |\n| T2 | 特征工程管线与只读边界核验 | ✅已收口 | T1 | `任务卡/T2_特征工程管线与只读边界核验.md` |\n| T3 | 核心基线模型与 5 折交叉验证 | ✅已收口 | T2 | `任务卡/T3_核心基线模型与5折交叉验证.md` |\n| T4 | 消融实验与统计显著性检验 | ✅已收口 | T3 | `任务卡/T4_消融实验与统计显著性检验.md` |\n| T5 | 论文主表与核心对比图生成 | 🟡待复核 | T4 | `任务卡/T5_论文主表与核心对比图生成.md` |\n| T6 | 终稿全文校验与投稿打包 | ⏳执行中 | T5 | `任务卡/T6_终稿全文校验与投稿打包.md` |\n| T7 | 开源复现脚本与文档整理 | ⬜可派 | T6 | `任务卡/T7_开源复现脚本与文档整理.md` |\n<!-- cards:end -->'
         },
+        cards_carrier: {
+          name: '任务卡_README.md',
+          path: '文档/任务卡_README.md',
+          text: '# 任务卡目录索引\n\n## 任务卡清单\n\n<!-- cards:start -->\n| 编号 | 任务名 | 状态 | 依赖 | 运行载体 | 文件 |\n|---|---|---|---|---|---|\n| T1 | 数据底座盘点与哈希指纹建账 | ✅已收口 | 无 | 本地 | `任务卡/T1_数据底座盘点与哈希指纹建账.md` |\n| T2 | 文献溯源与表格整理 | 🟡待复核 | T1 | 云端沙箱 | `任务卡/T2_文献溯源与表格整理.md` |\n| T3 | 论文对比图与双端复验 | ⬜可派 | T2 | 双端 | `任务卡/T3_论文对比图与双端复验.md` |\n<!-- cards:end -->'
+        },
         root: {
           name: 'ROOT_AGENTS.md',
           path: 'ROOT_AGENTS.md',
-          text: '# AGENTS.md — 课题根索引（多线项目专用）\n\n> **Scope: index**。本文件只做跨线导航。\n\n## 当前课题\n- **课题名称**：遥感多源融合与可复现论文工程\n- **当前阶段**：算法线 T1–T4 已收口，论文线进入主表核验\n- **下一步依赖**：算法线冻结 Table 1 数据后移交论文线排版\n- **跨线阻塞**：无\n\n## 线目录索引\n| 线 | 目录 | 线级入口 | 线级状态 | 当前任务卡 | 备注 |\n|---|---|---|---|---|---|\n| 算法线 | `01_算法/` | [`01_算法/AGENTS.md`](01_算法/AGENTS.md) | [`01_算法/STATUS.md`](01_算法/STATUS.md) | `01_算法/文档/任务卡_README.md` | 核心训练与消融 |\n| 论文线 | `02_论文/` | [`02_论文/AGENTS.md`](02_论文/AGENTS.md) | [`02_论文/STATUS.md`](02_论文/STATUS.md) | `02_论文/文档/任务卡_README.md` | 制图与投稿校对 |\n\n## 唯一共享权威指针\n- **共享口径定义**：[`01_算法/文档/关键数字.md`](01_算法/文档/关键数字.md)\n\n## 根索引边界\n- 根层只记录线目录、跨线阶段、下一步依赖与共享指针。\n- 线级独有事实只写在线级 AGENTS.md 与 STATUS.md 中。'
+          text: '# AGENTS.md — 课题根索引（多线项目专用）\n\n> **Scope: index**。本文件只做跨线导航。\n> **路径锚点**：demo-research\n\n## 当前课题\n- **课题名称**：遥感多源融合与可复现论文工程\n- **当前阶段**：算法线 T1–T4 已收口，论文线进入主表核验\n- **下一步依赖**：算法线冻结 Table 1 数据后移交论文线排版\n- **跨线阻塞**：无\n\n## 线目录索引\n| 线 | 目录 | 线级入口 | 线级状态 | 当前任务卡 | 备注 |\n|---|---|---|---|---|---|\n| 算法线 | `01_算法/` | [`01_算法/AGENTS.md`](01_算法/AGENTS.md) | [`01_算法/STATUS.md`](01_算法/STATUS.md) | `01_算法/文档/任务卡_README.md` | 核心训练与消融 |\n| 论文线 | `02_论文/` | [`02_论文/AGENTS.md`](02_论文/AGENTS.md) | [`02_论文/STATUS.md`](02_论文/STATUS.md) | `02_论文/文档/任务卡_README.md` | 制图与投稿校对 |\n\n## 唯一共享权威指针\n- **共享口径定义**：[`01_算法/文档/关键数字.md`](01_算法/文档/关键数字.md)\n\n## 根索引边界\n- 根层只记录线目录、跨线阶段、下一步依赖与共享指针。\n- 线级独有事实只写在线级 AGENTS.md 与 STATUS.md 中。'
         }
       };
 
@@ -2153,6 +2688,7 @@
         state.text = sample.text;
         if (qp.get('health') === 'open') state.healthOpen = true;
         if (qp.get('filter')) state.cardFilter = qp.get('filter');
+        if (qp.get('carrier')) state.carrierFilter = qp.get('carrier');
         if (qp.get('dec')) state.decFilter = qp.get('dec');
         render();
       }

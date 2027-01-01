@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A Mira plugin (`v0.1.4`) that pairs read-only Markdown overview pages with the bundled `/multi-agent-project` (`v0.6.1`) skill.
+A Mira plugin (`v0.1.5`) that pairs read-only Markdown overview pages with the bundled `/multi-agent-project` (`v0.6.1`) skill, now featuring Google Drive + Gemini Web Task Mode collaboration shortcuts.
 
 To be clear about boundaries up front:
 - **The plugin UI itself is read-only** (`artifact:read` only). It renders `AGENTS.md`, `ROOT_AGENTS.md`, and `任务卡_README.md` inside Mira's sandbox and helps you draft prompts in the right bar.
@@ -18,33 +18,34 @@ When project state lives only in one AI client's chat history, switching models 
 - **No silent automation from the UI**: You and your orchestrator stay in charge of creating cards, approving dispatches, running cross-family reviews, and closing tasks.
 - **Your repo stays self-contained**: Uninstalling this plugin leaves every project file, decision record, and task card intact on disk.
 
-## What's New in `v0.1.4`
+## What's New in `v0.1.5`
 
-- **Bundled `/multi-agent-project` `v0.6.1` Skill (41 Real Files, Zero Symlinks)**:
-  - Adds the 7th core stdlib script `assets/cloud_drop.py` and `references/gemini_drive_bridge.md` for Google Drive / cloud-sandbox single-ZIP handoffs (`pack` / `status` / `apply` / `purge` / `inbox`) plus `A019` checks.
-  - Adds anti-bloat sliding-window archiving for `STATUS.md` (default target: latest 5 entries / `15,000 B`, minimum 2 kept, OS-level file locking & crash recovery), graded `A003` closeout size checks, and `sync_board.py --auto-archive`.
-  - Includes hardened single-pass Markdown fence/HTML parsing, multi-round prefixed reviewer lines, and `manage_sessions.py` / `trigger_review.py` reliability fixes.
-- **Updated Disclosure & Gemini Web Bundle Link**: Documents all 11 bundled local scripts (including `cloud_drop.py`) in `plugin.json` and both READMEs, and links directly to the standalone Gemini Web skill bundle on the upstream `v0.6.1` GitHub Release.
-- **Fixed OLED / Dark-Mode Contrast & Narrow-Pane Layout**: Removed hardcoded light-gradient and translucent-white backgrounds in the right-bar Reviewer card and import bar, switched badges/toasts to theme CSS variables for crisp dark-mode contrast, and kept `280px–1280px` zero-overflow layout.
+- **New Right-Bar Card — Cloud Sync (Gemini Web + Google Drive)**: Adds a zero-form interactive card with 3 workflow modes — **First-Time Bind** (`bind`), **Web Dispatch** (`dispatch`: cloud execution / cloud first-pass review with the 4 hard-format rules), and **Receive & Purge** (`receive`: `inbox` read-only scan, `apply` merge with ledger & empty date-dir cleanup, and `purge` close-out cleanup keeping `applied_ledger.jsonl`). Full light & OLED pure-black contrast across `280px–1280px`.
+- **`v0.6.1` Overview & Health Alignment (`viewer.html` + `functions.js`)**:
+  - **Scope Anchor (`Scope Anchor`)**: Extracts a unique filled anchor before the first H2 in `AGENTS.md` / `ROOT_AGENTS.md` (ignoring fences, HTML comments, and placeholders), shows a one-click copy badge, and raises an `ANCHOR` warning on conflicting declarations.
+  - **Optional Carrier Column in `任务卡_README.md`**: Dynamically maps 5-column and 6-column tables (preserving folded archive rows), validates controlled carrier enums, displays carrier badges & filters only when at least one real card declares a carrier, and raises a `CARRIER` warning on invalid values.
+  - **Graded `A003` Size Thresholds**: `AGENTS.md` (`<= 15 KB` pass, `> 15..25 KB` warn, `> 25 KB` fail), `ROOT_AGENTS.md` (`<= 25 KB` pass, `> 25 KB` warn), and `任务卡_README.md` (`<= 10 KB` pass, `> 10 KB` warn with archive hint above `15 KB`).
+- **Store Listing Fit**: Keeps `description` and `descriptionZh` within `<= 180` characters so Mira Marketplace never truncates the Google Drive + Gemini Web highlights or security disclosures, while keeping the full disclosure tables here.
+- **Bundled `/multi-agent-project` `v0.6.1` Skill (41 Real Files, Zero Symlinks)**: Includes all 7 core stdlib scripts (with `cloud_drop.py`), `references/gemini_drive_bridge.md`, anti-bloat sliding-window archiving, and 4 optional `assets/mirasim/` automation scripts.
 
-### Optional Gemini Web / Cloud Sandbox Skill Bundle
+### 4-Step Google Drive + Gemini Web Setup
 
-If you also collaborate via **Gemini Web (Task Mode)** or another cloud sandbox over Google Drive, download the clean web-only bundle directly from the upstream GitHub Release (**not bundled inside this Mira plugin**):
-
-- **Release Page**: [`aduhappy/multi-agent-project-skill` `v0.6.1`](https://github.com/aduhappy/multi-agent-project-skill/releases/tag/v0.6.1)
-- **Direct Download**: [`multi-agent-project-gemini-web.zip`](https://github.com/aduhappy/multi-agent-project-skill/releases/download/v0.6.1/multi-agent-project-gemini-web.zip) (32 generic files, stripped of local-only `assets/mirasim/` and test files)
+1. **Import the Web Skill Bundle**: Download [`multi-agent-project-gemini-web.zip`](https://github.com/aduhappy/multi-agent-project-skill/releases/download/v0.6.1/multi-agent-project-gemini-web.zip) from the [`v0.6.1` Release](https://github.com/aduhappy/multi-agent-project-skill/releases/tag/v0.6.1) (32 generic files, stripped of local-only `assets/mirasim/` and tests; **not bundled inside this Mira plugin**) and import it into Gemini Web.
+2. **First-Time Bind**: In the right-bar **Cloud Sync** card, select **First-Time Bind** and click **Fill Composer** so your local orchestrator detects your synced Google Drive folder (never hardcoded), configures `MAP_CLOUD_INBOX` or `handoff_config.json`'s `cloud_inbox_dir`, fills the scope anchor in `AGENTS.md`, and verifies read-only `cloud_drop.py inbox`.
+3. **Dispatch to Gemini Web Task Mode**: Switch to **Web Dispatch** (Execution or First-Pass Review) to draft a 4-rule prompt (`@multi-agent-project ` prefix, scope anchor + Drive relative path, new-text-only ZIP drop to `_云端投递/<project>/<YYYY-MM-DD>/`, and auto-generated next-hop prompt at the bottom).
+4. **Receive, Merge & Purge**: Use **Receive & Purge** to run `inbox` (read-only scan), `status --drop "<date-dir>"` + `apply --drop "<date-dir>"` (pre-checks, merges, archives ZIPs to `_已合入/`, writes `applied_ledger.jsonl`, and removes emptied date dirs; the orchestrator then runs the full `check_handoff.py` check separately), and `purge` after close-out (read-only preview first, `--apply` after confirmation while permanently keeping `applied_ledger.jsonl`).
 
 ## Quickstart
 
 1. **Install in Mira**: Open **Settings -> Plugins -> Mira Plugins**, search for **Multi-Agent Workbench** (`multi-agent-project`), and install (or add `aduhappy/multi-agent-project-plugin` under **Add your own -> Sources**).
-2. **Initialize or Configure Reviewers**: Use Card 1 in the right bar to fill a `/multi-agent-project` prompt into your orchestrator chat. Use Card 2 to discover local models or pick cross-family reviewers across your own account, Magpie, or Mira platform quota.
-3. **Track Progress**: Open `AGENTS.md`, `ROOT_AGENTS.md`, or `任务卡_README.md` for health checks, progress bars, archive counts, decision filters, and direct links to `STATUS.md` and native Task Cards.
+2. **Initialize, Bind Cloud Sync, or Configure Reviewers**: Use Card 1 to fill a `/multi-agent-project` quickstart prompt, Card 2 to bind and drive Google Drive + Gemini Web handoffs, and Card 3 to discover local models or pick cross-family reviewers across your own account, Magpie, or Mira platform quota.
+3. **Track Progress**: Open `AGENTS.md`, `ROOT_AGENTS.md`, or `任务卡_README.md` for copyable scope anchors, graded health checks, progress bars, archive counts, optional carrier filters, decision filters, and direct links to `STATUS.md` and native Task Cards.
 
 *(Windows note: Mira `v0.0.928+` fixes the Windows symlink permission error for bundled skills — update and restart Mira and `/multi-agent-project` works without Developer Mode or Administrator rights. On older Mira builds, enable Windows Developer Mode or expand the `/mu` drawer for the self-heal prompt.)*
 
 ## Screenshots
 
-| `AGENTS.md` Overview (`v0.6.x` Folded & Split Support) | `任务卡_README.md` Status Filter | Right-Bar Assistant (`v0.1.4`) |
+| `AGENTS.md` Overview (`v0.1.5` Anchor & Graded Checks) | `任务卡_README.md` Status & Carrier Filter | Right-Bar Assistant (`v0.1.5` Cloud Sync & OLED) |
 |---|---|---|
 | ![AGENTS.md Overview](pro.mira/screenshots/shot-1-agents.png) | ![Task Card Index](pro.mira/screenshots/shot-2-cards.png) | ![Quickstart App](pro.mira/screenshots/shot-3-app.png) |
 
