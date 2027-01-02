@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-这是一个给 **Mira** 用的多 Agent 项目总览插件，随包带上 `/multi-agent-project`（`v0.6.1`）技能（当前插件版本 `v0.1.5`），支持通过 Google Drive 中转联动 Gemini 网页版任务模式。
+这是一个给 **Mira** 用的多 Agent 项目总览插件，随包带上 `/multi-agent-project`（`v0.6.1`）技能（当前插件版本 `v0.1.6`），支持通过 Google Drive 中转联动 Gemini 网页版任务模式。
 
 先把边界说清楚：
 - **插件页面本身是只读的**（只申请 `artifact:read`），负责把 `AGENTS.md`、`ROOT_AGENTS.md`、`任务卡_README.md` 渲染成好读的看板，并在右栏帮你拼装发给主控的常用指令。
@@ -21,6 +21,14 @@
 - **随时换工具**：Claude Code、Codex、Antigravity、Cursor、Copilot、DeepSeek 等都能直接读同一套 `AGENTS.md` 和任务卡接着干。
 - **插件不代做决策**：建卡、派发新窗口、跨家族复核、收口清子窗仍由你和主控按规矩决定，插件页面只做展示和填词。
 - **卸掉插件也能继续用**：所有文档都在本地目录里，用任意纯文本编辑器照样能看能改。
+
+---
+
+## `v0.1.6` 修复与改进
+
+- **模型探测导入外壳与分组解析增强（`app.html`）**：`parseDiscoveredPayload` 现已支持递归展开 `discovered`、`discover`、`result`、`data`、`output`、`payload`、`list`、`reviewers_list`、`enabled_reviewers`、`catalogs`、`agent_catalogs` 等常见包装键（内置防循环与深度 `<= 8` 上限），统一识别 `catalog.grouped_models`、`grouped_models` 与 `models[]` 中的分组 `entries[]`，并支持一次性无损合并多段 `--discover-models --agent <id>` 与 `--list-reviewers` 输出（含 Markdown 标题与多段 JSON 围栏），同时严守全部控制字符、类型、围栏与 `signed-out` 安全校验零放松。
+- **Magpie 共享目录跨 Agent 精确去重**：复核助手绑定在非 `minimax` Agent（如 `dsh`）下的 Magpie 模型按精确 ID 对照全局目录直接判定已验证，并原地改挂未绑定的默认占位消除重复条目；同模型多 Agent 并存互不劫持，已下架 Magpie 模型仍标「待核实」，`own` / `platform` 继续严格守精确三元组匹配。
+- **完整探测口令升级**：更新右栏「🔍 探测全部模型」口令，要求主控先跑 `manage_reviewers.py --discover-models` 与 `--list-reviewers`，再对已装核心 Agent（`codex`/`claude`/`antigravity`/`dsh`/`minimax` 等）逐一跑 `--discover-models --agent <id>` 并原样输出原始 JSON 代码块（勿改字段名或二次包壳）。
 
 ---
 

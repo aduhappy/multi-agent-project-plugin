@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-A Mira plugin (`v0.1.5`) that pairs read-only Markdown overview pages with the bundled `/multi-agent-project` (`v0.6.1`) skill, now featuring Google Drive + Gemini Web Task Mode collaboration shortcuts.
+A Mira plugin (`v0.1.6`) that pairs read-only Markdown overview pages with the bundled `/multi-agent-project` (`v0.6.1`) skill, now featuring Google Drive + Gemini Web Task Mode collaboration shortcuts.
 
 To be clear about boundaries up front:
 - **The plugin UI itself is read-only** (`artifact:read` only). It renders `AGENTS.md`, `ROOT_AGENTS.md`, and `任务卡_README.md` inside Mira's sandbox and helps you draft prompts in the right bar.
@@ -17,6 +17,12 @@ When project state lives only in one AI client's chat history, switching models 
 - **Switch agents freely**: Claude Code, Codex, Antigravity, Cursor, Copilot, DeepSeek, and plain editors all read the same `AGENTS.md` and task cards.
 - **No silent automation from the UI**: You and your orchestrator stay in charge of creating cards, approving dispatches, running cross-family reviews, and closing tasks.
 - **Your repo stays self-contained**: Uninstalling this plugin leaves every project file, decision record, and task card intact on disk.
+
+## What's New in `v0.1.6`
+
+- **Wrapped & Grouped Model Import Parsing (`app.html`)**: `parseDiscoveredPayload` now safely unwraps common container keys (`discovered`, `discover`, `result`, `data`, `output`, `payload`, `list`, `reviewers_list`, `enabled_reviewers`, `catalogs`, `agent_catalogs`, with cycle & depth `<= 8` guards), parses grouped `entries[]` under `catalog.grouped_models`, `grouped_models`, or `models[]`, and merges multi-section `--discover-models --agent <id>` + `--list-reviewers` JSON blocks (including Markdown headings and code fences) while preserving every fail-closed control-character, type, and `signed-out` check.
+- **Shared Magpie Catalog Cross-Agent Deduplication**: Matches enabled `profile:magpie~...` reviewers bound to non-`minimax` agents (such as `dsh`) against the exact Magpie catalog ID without creating duplicate rows or false `unverified` warnings, preserves independent multi-agent coexistence on the same Magpie model, still flags delisted Magpie models as `unverified`, and keeps strict `(source, agent, model)` tuple matching for `own`/`platform`.
+- **Full-Agent Discovery Prompt**: Updates the right-bar **Discover All Models** command to run `manage_reviewers.py --discover-models`, `--list-reviewers`, and per-agent `--discover-models --agent <id>` across installed agents while asking for raw JSON blocks without renaming fields or re-wrapping.
 
 ## What's New in `v0.1.5`
 

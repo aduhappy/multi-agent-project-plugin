@@ -943,7 +943,7 @@
     <div class="header">
       <div class="brand-row">
         <div class="brand-title">🧩 多 Agent 协同助手</div>
-        <span class="ver">v0.1.5 · 随包 v0.6.1</span>
+        <span class="ver">v0.1.6 · 随包 v0.6.1</span>
       </div>
       <div class="brand-sub">本地 Markdown · 零智能体锁定 · 仅 artifact:read</div>
     </div>
@@ -1780,7 +1780,7 @@
 
       // ---- Local Model Discovery Import & Multi-Select Checklist ----
       var STORAGE_KEY = 'mira_discovered_models_v2';
-      var DISCOVER_ALL_CMD = '用manage_reviewers.py --discover-models和--list探测全部可用模型与已启用复核助手，输出紧凑JSON给我导入勾选。';
+      var DISCOVER_ALL_CMD = '先跑 manage_reviewers.py --discover-models 与 --list-reviewers，再对已装核心 Agent（如 codex/claude/antigravity/dsh/minimax）逐一跑 --discover-models --agent <id>，原样输出各段原始 JSON 代码块（勿改字段名或二次包壳）给我导入勾选。';
 
       function newDict() {
         return Object.create(null);
@@ -1893,25 +1893,60 @@
         return '';
       }
 
-      function inferFamily(modelId, label, agent, customAliasList) {
+      var FAMILY_RANK_NONE = 0;
+      var FAMILY_RANK_AGENT = 1;
+      var FAMILY_RANK_NAME = 2;
+      var FAMILY_RANK_EXPLICIT = 3;
+
+      function hasOwn(obj, key) {
+        return Object.prototype.hasOwnProperty.call(obj, key);
+      }
+
+      function inferFamilyWithRank(modelId, label, agent, customAliasList) {
         var text = (String(modelId || '') + ' ' + String(label || '')).trim();
         var cfHit = matchCustomFamilyAlias(text, customAliasList);
-        if (cfHit) return cfHit;
+        if (cfHit) return { family: cfHit, rank: FAMILY_RANK_NAME };
         for (var i = 0; i < FAMILY_PATTERNS.length; i++) {
-          if (FAMILY_PATTERNS[i][1].test(text)) return FAMILY_PATTERNS[i][0];
+          if (FAMILY_PATTERNS[i][1].test(text)) return { family: FAMILY_PATTERNS[i][0], rank: FAMILY_RANK_NAME };
         }
         var a = String(agent || '').toLowerCase();
         var cfAgent = matchCustomFamilyAlias(a, customAliasList);
-        if (cfAgent) return cfAgent;
-        if (a.indexOf('codex') !== -1) return 'OpenAI';
-        if (a.indexOf('claude') !== -1) return 'Anthropic';
-        if (a.indexOf('antigravity') !== -1) return 'Google';
-        if (a.indexOf('dsh') !== -1) return 'DeepSeek';
-        if (a.indexOf('minimax') !== -1) return 'MiniMax';
-        if (a.indexOf('kimi') !== -1) return 'Moonshot';
-        if (a.indexOf('qwen') !== -1) return 'Alibaba';
-        if (a.indexOf('grok') !== -1) return 'xAI';
-        return 'Custom';
+        if (cfAgent) return { family: cfAgent, rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('codex') !== -1) return { family: 'OpenAI', rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('claude') !== -1) return { family: 'Anthropic', rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('antigravity') !== -1) return { family: 'Google', rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('dsh') !== -1) return { family: 'DeepSeek', rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('minimax') !== -1) return { family: 'MiniMax', rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('kimi') !== -1) return { family: 'Moonshot', rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('qwen') !== -1) return { family: 'Alibaba', rank: FAMILY_RANK_AGENT };
+        if (a.indexOf('grok') !== -1) return { family: 'xAI', rank: FAMILY_RANK_AGENT };
+        return { family: 'Custom', rank: FAMILY_RANK_NONE };
+      }
+
+      function inferFamily(modelId, label, agent, customAliasList) {
+        return inferFamilyWithRank(modelId, label, agent, customAliasList).family;
+      }
+
+      function labelQuality(lbl, modelId) {
+        if (!lbl || lbl === modelId) return 0;
+        if (modelId && modelId.indexOf('profile:magpie~') === 0 && lbl === modelId.slice('profile:magpie~'.length)) return 1;
+        return 2;
+      }
+
+      function shouldPreferLabel(nextLbl, curLbl, modelId, provider) {
+        var qNext = labelQuality(nextLbl, modelId);
+        var qCur = labelQuality(curLbl, modelId);
+        if (qNext !== qCur) return qNext > qCur;
+        if (qNext >= 2 && provider && nextLbl && curLbl) {
+          var provSuffix = ' (' + provider + ')';
+          var nextHasProv = nextLbl.length >= provSuffix.length && nextLbl.slice(-provSuffix.length) === provSuffix;
+          var curHasProv = curLbl.length >= provSuffix.length && curLbl.slice(-provSuffix.length) === provSuffix;
+          if (nextHasProv !== curHasProv) return nextHasProv;
+        }
+        if (qNext >= 2 && curLbl && nextLbl && nextLbl.indexOf(curLbl) === 0 && nextLbl.length > curLbl.length) {
+          return true;
+        }
+        return false;
       }
 
       function normalizeSource(src, modelId) {
@@ -2073,6 +2108,104 @@
         return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       }
 
+      var WRAPPER_KEYS = [
+        'discovered', 'discover', 'result', 'data', 'output', 'payload',
+        'list', 'reviewers_list', 'enabled_reviewers', 'catalogs', 'agent_catalogs'
+      ];
+      var MAX_WRAPPER_DEPTH = 8;
+
+      function createSeenTracker() {
+        if (typeof Set === 'function') {
+          var s = new Set();
+          return {
+            has: function (o) { return s.has(o); },
+            add: function (o) { s.add(o); },
+            del: function (o) { s.delete(o); }
+          };
+        }
+        var arr = [];
+        return {
+          has: function (o) { return arr.indexOf(o) !== -1; },
+          add: function (o) { arr.push(o); },
+          del: function (o) {
+            var idx = arr.lastIndexOf(o);
+            if (idx !== -1) arr.splice(idx, 1);
+          }
+        };
+      }
+
+      function hasContainerKeys(el) {
+        if (!isPlainObj(el)) return false;
+        if (
+          hasOwn(el, 'entries') ||
+          Array.isArray(el.models) ||
+          Array.isArray(el.grouped_models) ||
+          (el.catalog && typeof el.catalog === 'object') ||
+          (el.cli && typeof el.cli === 'object') ||
+          (el.agent_catalog && typeof el.agent_catalog === 'object') ||
+          Array.isArray(el.reviewers) ||
+          Array.isArray(el.active) ||
+          (el.agents && typeof el.agents === 'object')
+        ) {
+          return true;
+        }
+        for (var i = 0; i < WRAPPER_KEYS.length; i++) {
+          var wv = el[WRAPPER_KEYS[i]];
+          if (wv && typeof wv === 'object') return true;
+        }
+        return false;
+      }
+
+      function isReviewerRecord(el) {
+        return isPlainObj(el) && (isPlainObj(el.prompt_fallback) || Array.isArray(el.fallbacks));
+      }
+
+      function isAgentMetaRecord(el) {
+        return isPlainObj(el) &&
+          (typeof el.installed === 'boolean' || isPlainObj(el.capabilities)) &&
+          !hasContainerKeys(el) &&
+          typeof el.model === 'undefined' &&
+          !isReviewerRecord(el);
+      }
+
+      function isAgentCatalogObject(obj, fallbackAgent) {
+        if (!isPlainObj(obj)) return false;
+        if (hasOwn(obj, 'entries') || obj.cli || obj.catalog || obj.reviewers || obj.active || obj.agent_catalog || Array.isArray(obj.grouped_models)) {
+          return false;
+        }
+        var hasAgentHint = (typeof obj.agent !== 'undefined' && obj.agent !== null && obj.agent !== '') || Boolean(fallbackAgent);
+        if (!hasAgentHint) return false;
+        if (
+          hasOwn(obj, 'modelsRead') ||
+          hasOwn(obj, 'routeByModel') ||
+          hasOwn(obj, 'quotaRatioByModel') ||
+          hasOwn(obj, 'ownOnlyModels') ||
+          hasOwn(obj, 'defaultModel')
+        ) {
+          return true;
+        }
+        if (!Array.isArray(obj.models)) return false;
+        for (var i = 0; i < obj.models.length; i++) {
+          var m = obj.models[i];
+          if (!m) continue;
+          if (typeof m === 'string') continue;
+          if (!isPlainObj(m)) return false;
+          if (hasOwn(m, 'entries')) continue;
+          if (
+            typeof m.source !== 'undefined' ||
+            typeof m.route !== 'undefined' ||
+            typeof m.enabled !== 'undefined' ||
+            typeof m.active !== 'undefined' ||
+            typeof m.reviewerId !== 'undefined' ||
+            typeof m.reviewer_id !== 'undefined' ||
+            typeof m.agent !== 'undefined'
+          ) {
+            return false;
+          }
+        }
+        return true;
+      }
+
       function parseDiscoveredPayload(rawText) {
         var extracted = extractJsonBlocks(rawText);
         if (!extracted.ok) {
@@ -2083,6 +2216,10 @@
         var byKey = newDict();
         var signedOutAgents = newDict();
         var catalogAgentsSeen = newDict();
+        var sawCatalogContainer = false;
+        var magpieCatalogModels = newDict();
+        var magpiePlaceholderByModel = newDict();
+        var explicitMinimaxMagpieModels = newDict();
         var customFamilyAliases = [];
         var defOrderCode = [];
         var defOrderProse = [];
@@ -2090,34 +2227,61 @@
         var hasError = '';
 
         // Pre-pass: gather custom_families aliases so catalog inference uses them regardless of chunk order
-        function collectCustomFamilies(obj) {
+        function collectCustomFamilies(obj, depth, seen) {
           if (hasError || !obj || typeof obj !== 'object') return;
-          if (Array.isArray(obj)) {
-            for (var i = 0; i < obj.length; i++) collectCustomFamilies(obj[i]);
-            return;
-          }
-          if (obj.custom_families && typeof obj.custom_families === 'object' && !Array.isArray(obj.custom_families)) {
-            var fKeys = Object.keys(obj.custom_families);
-            for (var k = 0; k < fKeys.length; k++) {
-              var famName = readSafeString(fKeys[k], { rejectNonString: true, rejectControl: true });
-              if (famName === null) { hasError = 'custom_families 家族名含非法字符'; return; }
-              if (!famName) continue;
-              var rawAliases = obj.custom_families[fKeys[k]];
-              var list = Array.isArray(rawAliases) ? rawAliases.slice() : [];
-              list.push(famName);
-              for (var ai = 0; ai < list.length; ai++) {
-                var al = readSafeString(list[ai], { rejectNonString: true, rejectControl: true });
-                if (al === null) { hasError = 'custom_families 别名含非法字符'; return; }
-                if (!al) continue;
-                var esc = escapeRegExpStr(al.toLowerCase());
-                var re = new RegExp('(?:^|[^a-z0-9_])' + esc + '(?:$|[^a-z0-9_])', 'i');
-                customFamilyAliases.push({ family: famName, alias: al.toLowerCase(), re: re });
+          if (depth > MAX_WRAPPER_DEPTH) return;
+          if (seen.has(obj)) return;
+          seen.add(obj);
+          try {
+            if (Array.isArray(obj)) {
+              for (var i = 0; i < obj.length; i++) {
+                collectCustomFamilies(obj[i], depth + 1, seen);
+                if (hasError) return;
+              }
+              return;
+            }
+            if (obj.custom_families && typeof obj.custom_families === 'object' && !Array.isArray(obj.custom_families)) {
+              var fKeys = Object.keys(obj.custom_families);
+              for (var k = 0; k < fKeys.length; k++) {
+                var famName = readSafeString(fKeys[k], { rejectNonString: true, rejectControl: true });
+                if (famName === null) { hasError = 'custom_families 家族名含非法字符'; return; }
+                if (!famName) continue;
+                var rawAliases = obj.custom_families[fKeys[k]];
+                var list = Array.isArray(rawAliases) ? rawAliases.slice() : [];
+                list.push(famName);
+                for (var ai = 0; ai < list.length; ai++) {
+                  var al = readSafeString(list[ai], { rejectNonString: true, rejectControl: true });
+                  if (al === null) { hasError = 'custom_families 别名含非法字符'; return; }
+                  if (!al) continue;
+                  var esc = escapeRegExpStr(al.toLowerCase());
+                  var re = new RegExp('(?:^|[^a-z0-9_])' + esc + '(?:$|[^a-z0-9_])', 'i');
+                  customFamilyAliases.push({ family: famName, alias: al.toLowerCase(), re: re });
+                }
               }
             }
+            for (var wk = 0; wk < WRAPPER_KEYS.length; wk++) {
+              var wKey = WRAPPER_KEYS[wk];
+              if (!Object.prototype.hasOwnProperty.call(obj, wKey)) continue;
+              var wVal = obj[wKey];
+              if (wVal && typeof wVal === 'object') {
+                collectCustomFamilies(wVal, depth + 1, seen);
+                if (hasError) return;
+              }
+            }
+            if (obj.agents && typeof obj.agents === 'object' && !Array.isArray(obj.agents)) {
+              var agKeys = Object.keys(obj.agents);
+              for (var ak = 0; ak < agKeys.length; ak++) {
+                collectCustomFamilies(obj.agents[agKeys[ak]], depth + 1, seen);
+                if (hasError) return;
+              }
+            }
+          } finally {
+            seen.del(obj);
           }
         }
+        var cfSeen = createSeenTracker();
         for (var cfDoc = 0; cfDoc < docs.length; cfDoc++) {
-          collectCustomFamilies(docs[cfDoc]);
+          collectCustomFamilies(docs[cfDoc], 0, cfSeen);
           if (hasError) return { ok: false, error: hasError };
         }
         customFamilyAliases.sort(function (a, b) { return b.alias.length - a.alias.length; });
@@ -2135,7 +2299,17 @@
             hasError = 'agent 字段含非法类型或换行/控制字符，已拒绝导入';
             return null;
           }
-          var src = normalizeSource(entry.source, mId);
+          var rawSrc = readSafeString(entry.source, { rejectNonString: true, rejectControl: true });
+          if (rawSrc === null) {
+            hasError = 'source 字段含非法类型或换行/控制字符，已拒绝导入';
+            return null;
+          }
+          var rawRoute = readSafeString(entry.route, { rejectNonString: true, rejectControl: true });
+          if (rawRoute === null) {
+            hasError = 'route 字段含非法类型或换行/控制字符，已拒绝导入';
+            return null;
+          }
+          var src = normalizeSource(rawSrc || rawRoute, mId);
           if (!ag && src === 'magpie') ag = 'minimax';
           var rawLbl = readSafeString(entry.label, { rejectNonString: true, rejectControl: false });
           if (rawLbl === null) {
@@ -2151,16 +2325,41 @@
             }
             expFam = normalizeExplicitFamily(entry.family);
           }
-          var fam = expFam || inferFamily(mId, lbl, ag, customFamilyAliases);
-          var prov = readSafeString(entry.provider, { rejectControl: false }) || '';
+          var fam = '';
+          var famRank = FAMILY_RANK_NONE;
+          if (expFam) {
+            fam = expFam;
+            famRank = FAMILY_RANK_EXPLICIT;
+          } else if (typeof entry._inferredFamilyRank === 'number') {
+            fam = entry._inferredFamily || 'Custom';
+            famRank = entry._inferredFamilyRank;
+          } else {
+            var infRes = inferFamilyWithRank(mId, lbl, ag, customFamilyAliases);
+            fam = infRes.family;
+            famRank = infRes.rank;
+          }
+          var prov = readSafeString(entry.provider, { rejectNonString: true, rejectControl: false });
+          if (prov === null) {
+            hasError = 'provider 字段类型无效，已拒绝导入';
+            return null;
+          }
           var rid = readSafeString(entry.reviewerId, { rejectNonString: true, rejectControl: true });
           if (rid === null) {
             hasError = 'reviewerId 含非法类型或换行/控制字符，已拒绝导入';
             return null;
           }
-          var rname = readSafeString(entry.reviewerName, { rejectControl: false }) || '';
+          var rname = readSafeString(entry.reviewerName, { rejectNonString: true, rejectControl: false });
+          if (rname === null) {
+            hasError = 'reviewerName 字段类型无效，已拒绝导入';
+            return null;
+          }
           var isEn = strictBool(entry.enabled);
           var isPri = strictBool(entry.priority);
+          var isPlaceholderCall = Boolean(entry._isMagpiePlaceholder);
+          var isExplicitNonPlaceholderMinimax = (src === 'magpie' && ag === 'minimax' && !isPlaceholderCall);
+          if (isExplicitNonPlaceholderMinimax) {
+            explicitMinimaxMagpieModels[mId] = true;
+          }
           var item = {
             source: src,
             agent: ag,
@@ -2168,6 +2367,7 @@
             label: lbl,
             family: fam,
             explicitFamily: Boolean(expFam),
+            _familyRank: famRank,
             provider: prov,
             enabled: isEn,
             unverified: strictBool(entry.unverified),
@@ -2189,15 +2389,20 @@
               source: src,
               agent: ag,
               model: mId,
-              route: entry.route || (src === 'platform' ? 'platform' : (src === 'own' ? 'own' : null))
+              route: rawRoute || (src === 'platform' ? 'platform' : (src === 'own' ? 'own' : null))
             });
           }
           var k = modelKey(item);
           if (byKey[k]) {
             var exist = byKey[k];
-            if (item.explicitFamily && !exist.explicitFamily) {
+            if (item._familyRank > exist._familyRank) {
               exist.family = item.family;
-              exist.explicitFamily = true;
+              exist._familyRank = item._familyRank;
+              exist.explicitFamily = item.explicitFamily;
+            }
+            if (!exist.provider && item.provider) exist.provider = item.provider;
+            if (shouldPreferLabel(item.label, exist.label, exist.model, exist.provider || item.provider)) {
+              exist.label = item.label;
             }
             if (item.enabled) exist.enabled = true;
             if (item.priority) exist.priority = true;
@@ -2208,145 +2413,483 @@
                 exist.bindings.push(item.bindings[bi]);
               }
             }
+            if (
+              isExplicitNonPlaceholderMinimax ||
+              exist.enabled ||
+              exist.reviewerId ||
+              (exist.bindings && exist.bindings.length)
+            ) {
+              if (exist.isMagpiePlaceholder) {
+                exist.isMagpiePlaceholder = false;
+                delete exist.isMagpiePlaceholder;
+              }
+              if (magpiePlaceholderByModel[exist.model] === exist) {
+                delete magpiePlaceholderByModel[exist.model];
+              }
+            }
             return exist;
+          }
+          if (
+            isPlaceholderCall &&
+            !explicitMinimaxMagpieModels[item.model] &&
+            !item.enabled &&
+            !item.reviewerId &&
+            !item.bindings.length &&
+            item.agent === 'minimax'
+          ) {
+            item.isMagpiePlaceholder = true;
+            if (!magpiePlaceholderByModel[item.model]) {
+              magpiePlaceholderByModel[item.model] = item;
+            }
           }
           byKey[k] = item;
           out.push(item);
           return item;
         }
 
-        // Pass 1: collect all catalogs, login states, default_order, and reviewers (order-independent)
-        function collectPass1(obj) {
-          if (hasError || !obj || typeof obj !== 'object') return;
-          if (Array.isArray(obj)) {
-            for (var i = 0; i < obj.length; i++) {
-              var el = obj[i];
-              if (!el || typeof el !== 'object') continue;
-              if (typeof el.model !== 'undefined' || (typeof el.id !== 'undefined' && !el.prompt_fallback && !Array.isArray(el.fallbacks) && !el.models && !el.catalog && !el.cli && !el.reviewers)) {
-                var rawM = typeof el.model !== 'undefined' ? el.model : el.id;
-                pushCatalogModel({
-                  source: el.source || el.route,
-                  route: el.route || null,
-                  agent: el.agent,
-                  model: rawM,
-                  label: typeof el.label !== 'undefined' ? el.label : (typeof el.displayName !== 'undefined' ? el.displayName : (typeof el.name !== 'undefined' ? el.name : rawM)),
-                  family: el.family,
-                  provider: el.provider,
-                  enabled: strictBool(el.enabled) || strictBool(el.active),
-                  priority: strictBool(el.priority),
-                  reviewerId: typeof el.reviewerId !== 'undefined' ? el.reviewerId : (typeof el.reviewer_id !== 'undefined' ? el.reviewer_id : ''),
-                  reviewerName: typeof el.reviewerName !== 'undefined' ? el.reviewerName : (typeof el.reviewer_name !== 'undefined' ? el.reviewer_name : '')
-                });
-              } else {
-                collectPass1(el);
-              }
-            }
+        function processMagpieGroup(grp) {
+          if (hasError || grp === null || typeof grp === 'undefined') return;
+          if (!isPlainObj(grp) || !Array.isArray(grp.entries)) {
+            hasError = 'Magpie 分组对象格式非法，已拒绝导入';
             return;
           }
-          if (Array.isArray(obj.models)) {
-            collectPass1(obj.models);
+          var dn = readSafeString(grp.displayName, { rejectNonString: true, rejectControl: true });
+          if (dn === null) {
+            hasError = 'Magpie 分组 displayName 含非法类型或控制字符，已拒绝导入';
+            return;
           }
-          if (obj.catalog && typeof obj.catalog === 'object' && Array.isArray(obj.catalog.grouped_models)) {
-            var gms = obj.catalog.grouped_models;
-            for (var g = 0; g < gms.length; g++) {
-              var grp = gms[g];
-              if (!grp || typeof grp !== 'object') continue;
-              var entries = Array.isArray(grp.entries) ? grp.entries : [];
-              var dn = readSafeString(grp.displayName, { rejectControl: false }) || '';
-              for (var e = 0; e < entries.length; e++) {
-                var ent = entries[e];
-                if (!ent || typeof ent !== 'object') continue;
-                var eid = readSafeString(ent.id, { rejectNonString: true, rejectControl: true });
-                if (eid === null) { hasError = 'Magpie 目录条目 id 非法'; return; }
-                if (!eid) continue;
-                var fullId = eid.indexOf('profile:magpie~') === 0 ? eid : ('profile:magpie~' + eid);
-                var prov = readSafeString(ent.provider, { rejectControl: false }) || '';
+          sawCatalogContainer = true;
+          var entries = grp.entries;
+          for (var e = 0; e < entries.length; e++) {
+            var ent = entries[e];
+            if (ent === null || typeof ent === 'undefined') continue;
+            if (!isPlainObj(ent)) {
+              hasError = 'Magpie 目录条目格式非法，已拒绝导入';
+              return;
+            }
+            var eid = readSafeString(ent.id, { rejectNonString: true, rejectControl: true });
+            if (eid === null) { hasError = 'Magpie 目录条目 id 非法，已拒绝导入'; return; }
+            if (!eid) continue;
+            var prov = readSafeString(ent.provider, { rejectNonString: true, rejectControl: true });
+            if (prov === null) { hasError = 'Magpie 目录条目 provider 非法，已拒绝导入'; return; }
+            var entSrc = readSafeString(ent.source, { rejectNonString: true, rejectControl: true });
+            var entRoute = readSafeString(ent.route, { rejectNonString: true, rejectControl: true });
+            if (entSrc === null || entRoute === null) {
+              hasError = 'Magpie 目录条目 source/route 含非法类型或控制字符，已拒绝导入';
+              return;
+            }
+            var entFam = '';
+            if (typeof ent.family !== 'undefined' && ent.family !== null && ent.family !== '') {
+              if (typeof ent.family !== 'string' || CTRL_CHAR_RE.test(ent.family)) {
+                hasError = 'Magpie 目录条目 family 含非法类型或控制字符，已拒绝导入';
+                return;
+              }
+              entFam = normalizeExplicitFamily(ent.family);
+            }
+            var fullId = eid.indexOf('profile:magpie~') === 0 ? eid : ('profile:magpie~' + eid);
+            var lbl = dn ? (dn + ' (' + (prov || eid) + ')') : fullId;
+            var infG = entFam ? { family: entFam, rank: FAMILY_RANK_EXPLICIT } : inferFamilyWithRank(eid, dn, '', customFamilyAliases);
+            var fam = infG.family;
+            var famRank = infG.rank;
+            if (!magpieCatalogModels[fullId]) {
+              magpieCatalogModels[fullId] = {
+                label: lbl,
+                displayName: dn,
+                rawId: eid,
+                provider: prov,
+                family: fam,
+                explicitFamily: Boolean(entFam),
+                _familyRank: famRank
+              };
+            } else {
+              var prevMeta = magpieCatalogModels[fullId];
+              if (famRank > prevMeta._familyRank) {
+                prevMeta.family = fam;
+                prevMeta._familyRank = famRank;
+                prevMeta.explicitFamily = Boolean(entFam);
+              }
+              if (!prevMeta.displayName && dn) prevMeta.displayName = dn;
+              if (!prevMeta.provider && prov) prevMeta.provider = prov;
+              var mergedLbl = prevMeta.displayName ? (prevMeta.displayName + ' (' + (prevMeta.provider || prevMeta.rawId || eid) + ')') : lbl;
+              if (shouldPreferLabel(mergedLbl, prevMeta.label, fullId, prevMeta.provider)) prevMeta.label = mergedLbl;
+              else if (shouldPreferLabel(lbl, prevMeta.label, fullId, prevMeta.provider)) prevMeta.label = lbl;
+            }
+            pushCatalogModel({
+              source: 'magpie',
+              agent: 'minimax',
+              model: fullId,
+              label: lbl,
+              family: entFam,
+              _inferredFamily: fam,
+              _inferredFamilyRank: famRank,
+              _isMagpiePlaceholder: true,
+              provider: prov
+            });
+            if (hasError) return;
+          }
+        }
+
+        function processAgentCatalog(ac, fallbackAgent) {
+          if (hasError || !isPlainObj(ac)) return;
+          if (hasOwn(ac, 'entries')) {
+            hasError = 'Agent 目录对象不能包含非法 entries 字段，已拒绝导入';
+            return;
+          }
+          var rawAg = (typeof ac.agent !== 'undefined' && ac.agent !== null && ac.agent !== '') ? ac.agent : fallbackAgent;
+          var agId = readSafeString(rawAg, { rejectNonString: true, rejectControl: true });
+          if (agId === null) { hasError = '目录 agent 字段含非法类型或换行/控制字符，已拒绝导入'; return; }
+          var mrStr = readSafeString(ac.modelsRead, { rejectNonString: true, rejectControl: true });
+          if (mrStr === null) { hasError = '目录 modelsRead 字段含非法类型或控制字符，已拒绝导入'; return; }
+          var signedOut = mrStr.toLowerCase() === 'signed-out';
+          if (agId) {
+            catalogAgentsSeen[agId] = true;
+            if (signedOut) signedOutAgents[agId] = true;
+          }
+          if (Array.isArray(ac.models)) {
+            sawCatalogContainer = true;
+            var rMap = isPlainObj(ac.routeByModel) ? ac.routeByModel : {};
+            var qMap = isPlainObj(ac.quotaRatioByModel) ? ac.quotaRatioByModel : {};
+            var ownSet = newDict();
+            if (Array.isArray(ac.ownOnlyModels)) {
+              for (var oi = 0; oi < ac.ownOnlyModels.length; oi++) {
+                var ownM = readSafeString(ac.ownOnlyModels[oi], { rejectNonString: true, rejectControl: true });
+                if (ownM === null) { hasError = '目录 ownOnlyModels 含非法类型或控制字符，已拒绝导入'; return; }
+                if (ownM) ownSet[ownM] = true;
+              }
+            }
+            for (var mi = 0; mi < ac.models.length; mi++) {
+              var m = ac.models[mi];
+              if (m === null || typeof m === 'undefined') continue;
+              if (typeof m !== 'string' && !isPlainObj(m)) {
+                hasError = '目录模型条目格式非法，已拒绝导入';
+                return;
+              }
+              if (isPlainObj(m) && hasOwn(m, 'entries')) {
+                if (!Array.isArray(m.entries)) {
+                  hasError = 'Magpie 分组 entries 必须为数组，已拒绝导入';
+                  return;
+                }
+                processMagpieGroup(m);
+                if (hasError) return;
+                continue;
+              }
+              var midRaw = typeof m === 'string' ? m : (typeof m.id !== 'undefined' ? m.id : (typeof m.value !== 'undefined' ? m.value : m.model));
+              var mid = readSafeString(midRaw, { rejectNonString: true, rejectControl: true });
+              if (mid === null) { hasError = '目录模型 id 含非法类型或控制字符，已拒绝导入'; return; }
+              if (!mid) continue;
+              var rawMLbl = typeof m === 'string' ? m : (typeof m.label !== 'undefined' ? m.label : (typeof m.displayName !== 'undefined' ? m.displayName : m.name));
+              var mlbl = readSafeString(rawMLbl, { rejectNonString: true, rejectControl: false });
+              if (mlbl === null) { hasError = '目录模型 label 类型非法，已拒绝导入'; return; }
+              mlbl = mlbl || mid;
+              var mProv = '';
+              var mExpFam = '';
+              if (isPlainObj(m)) {
+                var mRawSrc = readSafeString(m.source, { rejectNonString: true, rejectControl: true });
+                var mRawRoute = readSafeString(m.route, { rejectNonString: true, rejectControl: true });
+                if (mRawSrc === null || mRawRoute === null) {
+                  hasError = '目录模型 source/route 含非法类型或控制字符，已拒绝导入';
+                  return;
+                }
+                mProv = readSafeString(m.provider, { rejectNonString: true, rejectControl: true });
+                if (mProv === null) { hasError = '目录模型 provider 含非法类型或控制字符，已拒绝导入'; return; }
+                if (typeof m.family !== 'undefined' && m.family !== null && m.family !== '') {
+                  if (typeof m.family !== 'string' || CTRL_CHAR_RE.test(m.family)) {
+                    hasError = '目录模型 family 含非法类型或控制字符，已拒绝导入';
+                    return;
+                  }
+                  mExpFam = normalizeExplicitFamily(m.family);
+                }
+              }
+              var infA = mExpFam ? { family: mExpFam, rank: FAMILY_RANK_EXPLICIT } : inferFamilyWithRank(mid, mlbl, agId, customFamilyAliases);
+              var hasRouteEntry = hasOwn(rMap, mid) && rMap[mid] !== null && typeof rMap[mid] !== 'undefined';
+              var routeVal = '';
+              if (hasRouteEntry) {
+                routeVal = readSafeString(rMap[mid], { rejectNonString: true, rejectControl: true });
+                if (routeVal === null) { hasError = '目录 routeByModel 值非法，已拒绝导入'; return; }
+              }
+              if (mid.indexOf('profile:magpie~') === 0) {
                 pushCatalogModel({
                   source: 'magpie',
-                  agent: 'minimax',
-                  model: fullId,
-                  label: dn ? (dn + ' (' + (prov || eid) + ')') : fullId,
-                  family: inferFamily(eid, dn, '', customFamilyAliases),
-                  provider: prov
+                  agent: agId || 'minimax',
+                  model: mid,
+                  label: mlbl,
+                  family: mExpFam,
+                  _inferredFamily: infA.family,
+                  _inferredFamilyRank: infA.rank,
+                  provider: mProv
                 });
-              }
-            }
-          }
-          if (obj.cli && typeof obj.cli === 'object' && obj.cli.agent_catalog && typeof obj.cli.agent_catalog === 'object') {
-            var ac = obj.cli.agent_catalog;
-            var rawAg = typeof ac.agent !== 'undefined' ? ac.agent : obj.agent_filter;
-            var agId = readSafeString(rawAg, { rejectNonString: true, rejectControl: true });
-            if (agId === null) { hasError = '目录 agent 字段含非法类型或换行/控制字符，已拒绝导入'; return; }
-            var signedOut = String(ac.modelsRead || '').toLowerCase() === 'signed-out';
-            if (agId) {
-              catalogAgentsSeen[agId] = true;
-              if (signedOut) signedOutAgents[agId] = true;
-            }
-            if (Array.isArray(ac.models)) {
-              var rMap = (ac.routeByModel && typeof ac.routeByModel === 'object') ? ac.routeByModel : {};
-              var qMap = (ac.quotaRatioByModel && typeof ac.quotaRatioByModel === 'object') ? ac.quotaRatioByModel : {};
-              var ownSet = newDict();
-              if (Array.isArray(ac.ownOnlyModels)) {
-                for (var oi = 0; oi < ac.ownOnlyModels.length; oi++) {
-                  if (typeof ac.ownOnlyModels[oi] === 'string') ownSet[ac.ownOnlyModels[oi]] = true;
+              } else if (hasRouteEntry && routeVal === 'relay') {
+                pushCatalogModel({
+                  source: 'platform',
+                  agent: agId,
+                  model: mid,
+                  label: mlbl,
+                  family: mExpFam,
+                  _inferredFamily: infA.family,
+                  _inferredFamilyRank: infA.rank,
+                  provider: mProv
+                });
+              } else {
+                var inQuota = hasOwn(qMap, mid);
+                var isOwnOnly = Boolean(ownSet[mid]) || (hasRouteEntry && routeVal === 'direct');
+                if (!signedOut) {
+                  pushCatalogModel({
+                    source: 'own',
+                    agent: agId,
+                    model: mid,
+                    label: mlbl,
+                    family: mExpFam,
+                    _inferredFamily: infA.family,
+                    _inferredFamilyRank: infA.rank,
+                    provider: mProv
+                  });
+                }
+                if (inQuota && !isOwnOnly) {
+                  pushCatalogModel({
+                    source: 'platform',
+                    agent: agId,
+                    model: mid,
+                    label: mlbl,
+                    family: mExpFam,
+                    _inferredFamily: infA.family,
+                    _inferredFamilyRank: infA.rank,
+                    provider: mProv
+                  });
                 }
               }
-              for (var mi = 0; mi < ac.models.length; mi++) {
-                var m = ac.models[mi];
-                if (!m) continue;
-                var midRaw = typeof m === 'string' ? m : (typeof m === 'object' ? (typeof m.id !== 'undefined' ? m.id : (typeof m.value !== 'undefined' ? m.value : m.model)) : null);
-                var mid = readSafeString(midRaw, { rejectNonString: true, rejectControl: true });
-                if (mid === null) { hasError = '目录模型 id 含非法类型或控制字符'; return; }
-                if (!mid) continue;
-                var mlbl = typeof m === 'string' ? m : (readSafeString(m.label || m.displayName || m.name, { rejectControl: false }) || mid);
-                var fam = inferFamily(mid, mlbl, agId, customFamilyAliases);
-                if (mid.indexOf('profile:magpie~') === 0) {
-                  pushCatalogModel({ source: 'magpie', agent: agId || 'minimax', model: mid, label: mlbl, family: fam, provider: '' });
-                } else if (Object.prototype.hasOwnProperty.call(rMap, mid) && rMap[mid] === 'relay') {
-                  pushCatalogModel({ source: 'platform', agent: agId, model: mid, label: mlbl, family: fam, provider: '' });
-                } else {
-                  var inQuota = Object.prototype.hasOwnProperty.call(qMap, mid);
-                  var isOwnOnly = Boolean(ownSet[mid]) || (Object.prototype.hasOwnProperty.call(rMap, mid) && rMap[mid] === 'direct');
-                  if (!signedOut) {
-                    pushCatalogModel({ source: 'own', agent: agId, model: mid, label: mlbl, family: fam, provider: '' });
-                  }
-                  if (inQuota && !isOwnOnly) {
-                    pushCatalogModel({ source: 'platform', agent: agId, model: mid, label: mlbl, family: fam, provider: '' });
-                  }
-                }
-              }
-            }
-          }
-          if (obj.agents && typeof obj.agents === 'object' && !Array.isArray(obj.agents)) {
-            var agKeys = Object.keys(obj.agents);
-            for (var ak = 0; ak < agKeys.length; ak++) {
-              collectPass1(obj.agents[agKeys[ak]]);
-            }
-          }
-          if (obj.default_order && typeof obj.default_order === 'object') {
-            if (Array.isArray(obj.default_order.code_and_analysis) && !defOrderCode.length) {
-              for (var di = 0; di < obj.default_order.code_and_analysis.length; di++) {
-                var idC = readSafeString(obj.default_order.code_and_analysis[di], { rejectNonString: true, rejectControl: true });
-                if (idC) defOrderCode.push(idC);
-              }
-            }
-            if (Array.isArray(obj.default_order.prose_and_report) && !defOrderProse.length) {
-              for (var dp = 0; dp < obj.default_order.prose_and_report.length; dp++) {
-                var idP = readSafeString(obj.default_order.prose_and_report[dp], { rejectNonString: true, rejectControl: true });
-                if (idP) defOrderProse.push(idP);
-              }
-            }
-          }
-          var revList = Array.isArray(obj.reviewers) ? obj.reviewers : (Array.isArray(obj.active) ? obj.active : null);
-          if (revList) {
-            for (var ri = 0; ri < revList.length; ri++) {
-              if (revList[ri] && typeof revList[ri] === 'object') collectedReviewers.push(revList[ri]);
+              if (hasError) return;
             }
           }
         }
 
+        // Pass 1: collect all catalogs, login states, default_order, and reviewers (order-independent)
+        function collectPass1(obj, depth, seen, fallbackAgent) {
+          if (hasError || !obj || typeof obj !== 'object') return;
+          if (depth > MAX_WRAPPER_DEPTH) return;
+          if (seen.has(obj)) return;
+          seen.add(obj);
+          try {
+            if (Array.isArray(obj)) {
+              for (var i = 0; i < obj.length; i++) {
+                var el = obj[i];
+                if (el === null || typeof el === 'undefined') continue;
+                if (!isPlainObj(el) && !Array.isArray(el)) {
+                  hasError = '模型列表包含非法非对象条目，已拒绝导入';
+                  return;
+                }
+                if (Array.isArray(el)) {
+                  collectPass1(el, depth + 1, seen, fallbackAgent);
+                } else if (hasOwn(el, 'entries')) {
+                  if (!Array.isArray(el.entries)) {
+                    hasError = 'Magpie 分组 entries 必须为数组，已拒绝导入';
+                    return;
+                  }
+                  processMagpieGroup(el);
+                } else if (isReviewerRecord(el)) {
+                  collectedReviewers.push(el);
+                } else if (isAgentCatalogObject(el, '')) {
+                  processAgentCatalog(el, '');
+                } else if (hasContainerKeys(el)) {
+                  collectPass1(el, depth + 1, seen, '');
+                } else if (isAgentMetaRecord(el)) {
+                  continue;
+                } else if (typeof el.model !== 'undefined' || typeof el.id !== 'undefined') {
+                  var elSrc = readSafeString(el.source, { rejectNonString: true, rejectControl: true });
+                  if (elSrc === null) { hasError = 'source 字段含非法类型或换行/控制字符，已拒绝导入'; return; }
+                  var elRoute = readSafeString(el.route, { rejectNonString: true, rejectControl: true });
+                  if (elRoute === null) { hasError = 'route 字段含非法类型或换行/控制字符，已拒绝导入'; return; }
+                  var rawM = typeof el.model !== 'undefined' ? el.model : el.id;
+                  pushCatalogModel({
+                    source: elSrc || elRoute,
+                    route: elRoute || null,
+                    agent: el.agent,
+                    model: rawM,
+                    label: typeof el.label !== 'undefined' ? el.label : (typeof el.displayName !== 'undefined' ? el.displayName : (typeof el.name !== 'undefined' ? el.name : rawM)),
+                    family: el.family,
+                    provider: el.provider,
+                    enabled: strictBool(el.enabled) || strictBool(el.active),
+                    priority: strictBool(el.priority),
+                    reviewerId: typeof el.reviewerId !== 'undefined' ? el.reviewerId : (typeof el.reviewer_id !== 'undefined' ? el.reviewer_id : ''),
+                    reviewerName: typeof el.reviewerName !== 'undefined' ? el.reviewerName : (typeof el.reviewer_name !== 'undefined' ? el.reviewer_name : '')
+                  });
+                } else {
+                  collectPass1(el, depth + 1, seen, '');
+                }
+                if (hasError) return;
+              }
+              return;
+            }
+
+            if (hasOwn(obj, 'modelsRead')) {
+              var objMr = readSafeString(obj.modelsRead, { rejectNonString: true, rejectControl: true });
+              if (objMr === null) { hasError = '目录 modelsRead 字段含非法类型或控制字符，已拒绝导入'; return; }
+              var objRawAg = (typeof obj.agent !== 'undefined' && obj.agent !== null && obj.agent !== '') ? obj.agent : fallbackAgent;
+              var objAgId = readSafeString(objRawAg, { rejectNonString: true, rejectControl: true });
+              if (objAgId === null) { hasError = '目录 agent 字段含非法类型或控制字符，已拒绝导入'; return; }
+              if (objAgId) {
+                catalogAgentsSeen[objAgId] = true;
+                if (objMr.toLowerCase() === 'signed-out') signedOutAgents[objAgId] = true;
+              }
+            }
+
+            if (hasOwn(obj, 'entries')) {
+              if (!Array.isArray(obj.entries)) {
+                hasError = 'Magpie 分组 entries 必须为数组，已拒绝导入';
+                return;
+              }
+              processMagpieGroup(obj);
+              return;
+            }
+
+            if (isReviewerRecord(obj)) {
+              collectedReviewers.push(obj);
+              return;
+            }
+
+            if (isAgentCatalogObject(obj, fallbackAgent)) {
+              processAgentCatalog(obj, fallbackAgent);
+              return;
+            }
+
+            if (Array.isArray(obj.models)) {
+              if (obj.models.length === 0) sawCatalogContainer = true;
+              collectPass1(obj.models, depth + 1, seen, '');
+              if (hasError) return;
+            }
+            if (hasOwn(obj, 'grouped_models') && obj.grouped_models !== null && typeof obj.grouped_models !== 'undefined') {
+              if (!Array.isArray(obj.grouped_models)) {
+                hasError = 'grouped_models 必须为数组，已拒绝导入';
+                return;
+              }
+              sawCatalogContainer = true;
+              for (var gm0 = 0; gm0 < obj.grouped_models.length; gm0++) {
+                processMagpieGroup(obj.grouped_models[gm0]);
+                if (hasError) return;
+              }
+            }
+            if (obj.catalog && typeof obj.catalog === 'object' && hasOwn(obj.catalog, 'grouped_models') && obj.catalog.grouped_models !== null && typeof obj.catalog.grouped_models !== 'undefined') {
+              if (!Array.isArray(obj.catalog.grouped_models)) {
+                hasError = 'catalog.grouped_models 必须为数组，已拒绝导入';
+                return;
+              }
+              sawCatalogContainer = true;
+              var gms = obj.catalog.grouped_models;
+              for (var g = 0; g < gms.length; g++) {
+                processMagpieGroup(gms[g]);
+                if (hasError) return;
+              }
+            }
+            if (obj.cli && typeof obj.cli === 'object' && obj.cli.agent_catalog && typeof obj.cli.agent_catalog === 'object') {
+              processAgentCatalog(obj.cli.agent_catalog, obj.agent_filter);
+              if (hasError) return;
+            }
+            if (obj.agent_catalog && typeof obj.agent_catalog === 'object' && !Array.isArray(obj.agent_catalog)) {
+              processAgentCatalog(obj.agent_catalog, typeof obj.agent_filter !== 'undefined' ? obj.agent_filter : obj.agent);
+              if (hasError) return;
+            }
+            if (obj.agents && typeof obj.agents === 'object') {
+              if (Array.isArray(obj.agents)) {
+                for (var aai = 0; aai < obj.agents.length; aai++) {
+                  var aEl = obj.agents[aai];
+                  if (!isPlainObj(aEl) || isAgentMetaRecord(aEl)) continue;
+                  collectPass1(aEl, depth + 1, seen, '');
+                  if (hasError) return;
+                }
+              } else {
+                var agKeys = Object.keys(obj.agents);
+                for (var ak = 0; ak < agKeys.length; ak++) {
+                  var akSafe = readSafeString(agKeys[ak], { rejectNonString: true, rejectControl: true });
+                  if (akSafe === null) { hasError = 'agents 键名含非法字符，已拒绝导入'; return; }
+                  collectPass1(obj.agents[agKeys[ak]], depth + 1, seen, akSafe);
+                  if (hasError) return;
+                }
+              }
+            }
+            if (obj.default_order && typeof obj.default_order === 'object') {
+              if (Array.isArray(obj.default_order.code_and_analysis) && !defOrderCode.length) {
+                for (var di = 0; di < obj.default_order.code_and_analysis.length; di++) {
+                  var idC = readSafeString(obj.default_order.code_and_analysis[di], { rejectNonString: true, rejectControl: true });
+                  if (idC === null) { hasError = 'default_order.code_and_analysis 含非法类型或控制字符，已拒绝导入'; return; }
+                  if (idC) defOrderCode.push(idC);
+                }
+              }
+              if (Array.isArray(obj.default_order.prose_and_report) && !defOrderProse.length) {
+                for (var dp = 0; dp < obj.default_order.prose_and_report.length; dp++) {
+                  var idP = readSafeString(obj.default_order.prose_and_report[dp], { rejectNonString: true, rejectControl: true });
+                  if (idP === null) { hasError = 'default_order.prose_and_report 含非法类型或控制字符，已拒绝导入'; return; }
+                  if (idP) defOrderProse.push(idP);
+                }
+              }
+            }
+            var revList = Array.isArray(obj.reviewers) ? obj.reviewers : (Array.isArray(obj.active) ? obj.active : null);
+            if (revList) {
+              for (var ri = 0; ri < revList.length; ri++) {
+                if (revList[ri] === null || typeof revList[ri] === 'undefined') continue;
+                if (!isPlainObj(revList[ri])) { hasError = 'reviewers 列表包含非法条目，已拒绝导入'; return; }
+                if (hasOwn(revList[ri], 'entries')) {
+                  hasError = 'reviewers 条目不能包含分组 entries 字段，已拒绝导入';
+                  return;
+                }
+                collectedReviewers.push(revList[ri]);
+              }
+            }
+            for (var wk = 0; wk < WRAPPER_KEYS.length; wk++) {
+              var wKey = WRAPPER_KEYS[wk];
+              if (!Object.prototype.hasOwnProperty.call(obj, wKey)) continue;
+              var wVal = obj[wKey];
+              if (!wVal || typeof wVal !== 'object') continue;
+              if (wKey === 'reviewers_list' || wKey === 'enabled_reviewers') {
+                if (Array.isArray(wVal)) {
+                  for (var rli = 0; rli < wVal.length; rli++) {
+                    var rlItem = wVal[rli];
+                    if (rlItem === null || typeof rlItem === 'undefined') continue;
+                    if (!isPlainObj(rlItem)) { hasError = wKey + ' 列表包含非法条目，已拒绝导入'; return; }
+                    if (hasContainerKeys(rlItem)) {
+                      collectPass1(rlItem, depth + 1, seen, '');
+                    } else {
+                      collectedReviewers.push(rlItem);
+                    }
+                    if (hasError) return;
+                  }
+                } else if (isPlainObj(wVal) && !hasContainerKeys(wVal) && !isReviewerRecord(wVal)) {
+                  var rlKeys = Object.keys(wVal);
+                  for (var rlk = 0; rlk < rlKeys.length; rlk++) {
+                    var rlkSafe = readSafeString(rlKeys[rlk], { rejectNonString: true, rejectControl: true });
+                    if (rlkSafe === null) { hasError = wKey + ' 键名含非法字符，已拒绝导入'; return; }
+                    var rlVal = wVal[rlKeys[rlk]];
+                    if (rlVal === null || typeof rlVal === 'undefined') continue;
+                    if (!isPlainObj(rlVal)) { hasError = wKey + ' 映射包含非法条目，已拒绝导入'; return; }
+                    if (hasContainerKeys(rlVal)) {
+                      collectPass1(rlVal, depth + 1, seen, '');
+                    } else {
+                      collectedReviewers.push(rlVal);
+                    }
+                    if (hasError) return;
+                  }
+                } else {
+                  collectPass1(wVal, depth + 1, seen, '');
+                }
+              } else if ((wKey === 'catalogs' || wKey === 'agent_catalogs') && isPlainObj(wVal) && !hasContainerKeys(wVal) && !isAgentCatalogObject(wVal, '')) {
+                var ckKeys = Object.keys(wVal);
+                for (var cki = 0; cki < ckKeys.length; cki++) {
+                  var ckSafe = readSafeString(ckKeys[cki], { rejectNonString: true, rejectControl: true });
+                  if (ckSafe === null) { hasError = wKey + ' 键名含非法字符，已拒绝导入'; return; }
+                  collectPass1(wVal[ckKeys[cki]], depth + 1, seen, ckSafe);
+                  if (hasError) return;
+                }
+              } else {
+                collectPass1(wVal, depth + 1, seen, '');
+              }
+              if (hasError) return;
+            }
+          } finally {
+            seen.del(obj);
+          }
+        }
+
+        var p1Seen = createSeenTracker();
         for (var d = 0; d < docs.length; d++) {
-          collectPass1(docs[d]);
+          collectPass1(docs[d], 0, p1Seen, '');
           if (hasError) return { ok: false, error: hasError };
         }
 
@@ -2366,13 +2909,35 @@
           out = filteredOut;
         }
 
-        // Pass 2: strictly match reviewers onto exact (source, agent, model) entries; never cross-source/cross-agent hijack
-        var hasCatalogInput = out.length > 0 || Object.keys(catalogAgentsSeen).length > 0;
+        // Enrich all Magpie catalog entries (including non-minimax agents) with shared Magpie catalog metadata regardless of chunk order
+        for (var emi = 0; emi < out.length; emi++) {
+          var emItem = out[emi];
+          if (emItem.source === 'magpie' && magpieCatalogModels[emItem.model]) {
+            var mMeta = magpieCatalogModels[emItem.model];
+            if (mMeta._familyRank > emItem._familyRank) {
+              emItem.family = mMeta.family;
+              emItem._familyRank = mMeta._familyRank;
+              emItem.explicitFamily = mMeta.explicitFamily;
+            }
+            if (!emItem.provider && mMeta.provider) {
+              emItem.provider = mMeta.provider;
+            }
+            if (shouldPreferLabel(mMeta.label, emItem.label, emItem.model, emItem.provider || mMeta.provider)) {
+              emItem.label = mMeta.label;
+            }
+          }
+        }
+
+        // Pass 2: match reviewers strictly on (source, agent, model), with shared Magpie catalog dedup
+        var hasCatalogInput = out.length > 0 || Object.keys(catalogAgentsSeen).length > 0 || sawCatalogContainer;
         for (var rIdx = 0; rIdx < collectedReviewers.length; rIdx++) {
           var rev = collectedReviewers[rIdx];
+          if (hasOwn(rev, 'entries')) return { ok: false, error: '复核助手条目不能包含分组 entries 字段，已拒绝导入' };
           var rid = readSafeString(rev.id, { rejectNonString: true, rejectControl: true });
           if (rid === null) return { ok: false, error: '复核助手 id 含非法字符，已拒绝导入' };
-          var rname = readSafeString(rev.name, { rejectControl: false }) || rid;
+          var rnameRaw = readSafeString(rev.name, { rejectNonString: true, rejectControl: false });
+          if (rnameRaw === null) return { ok: false, error: '复核助手 name 类型无效，已拒绝导入' };
+          var rname = rnameRaw || rid;
           var rfam = '';
           if (typeof rev.family !== 'undefined' && rev.family !== null && rev.family !== '') {
             if (typeof rev.family !== 'string' || CTRL_CHAR_RE.test(rev.family)) {
@@ -2389,7 +2954,14 @@
           if (pModel) {
             var pAgent = readSafeString(typeof pf.agent !== 'undefined' ? pf.agent : rev.agent, { rejectNonString: true, rejectControl: true });
             if (pAgent === null) return { ok: false, error: '复核助手 agent 含非法字符，已拒绝导入' };
-            var pRoute = readSafeString(typeof pf.route !== 'undefined' ? pf.route : (typeof rev.route !== 'undefined' ? rev.route : rev.source), { rejectControl: true });
+            var pfRouteVal = readSafeString(pf.route, { rejectNonString: true, rejectControl: true });
+            var pfSourceVal = readSafeString(pf.source, { rejectNonString: true, rejectControl: true });
+            var revRouteVal = readSafeString(rev.route, { rejectNonString: true, rejectControl: true });
+            var revSourceVal = readSafeString(rev.source, { rejectNonString: true, rejectControl: true });
+            if (pfRouteVal === null || pfSourceVal === null || revRouteVal === null || revSourceVal === null) {
+              return { ok: false, error: '复核助手 route/source 含非法类型或控制字符，已拒绝导入' };
+            }
+            var pRoute = pfRouteVal || pfSourceVal || revRouteVal || revSourceVal;
             targets.push({
               role: 'primary',
               fallbackName: 'primary',
@@ -2402,14 +2974,21 @@
           if (Array.isArray(rev.fallbacks)) {
             for (var fi = 0; fi < rev.fallbacks.length; fi++) {
               var fb = rev.fallbacks[fi];
-              if (!fb || typeof fb !== 'object') continue;
+              if (fb === null || typeof fb === 'undefined') continue;
+              if (!isPlainObj(fb)) return { ok: false, error: '备用模型条目格式非法，已拒绝导入' };
               var fbModel = readSafeString(fb.model, { rejectNonString: true, rejectControl: true });
               if (fbModel === null) return { ok: false, error: '备用模型标识含非法字符，已拒绝导入' };
               if (!fbModel) continue;
               var fbAgent = readSafeString(typeof fb.agent !== 'undefined' ? fb.agent : (typeof pf.agent !== 'undefined' ? pf.agent : rev.agent), { rejectNonString: true, rejectControl: true });
               if (fbAgent === null) return { ok: false, error: '备用模型 agent 含非法字符，已拒绝导入' };
-              var fbRoute = readSafeString(typeof fb.route !== 'undefined' ? fb.route : fb.source, { rejectControl: true });
-              var fbName = readSafeString(fb.source || fb.name || ('fallback-' + (fi + 1)), { rejectControl: true }) || ('fallback-' + (fi + 1));
+              var fbRouteVal = readSafeString(fb.route, { rejectNonString: true, rejectControl: true });
+              var fbSourceVal = readSafeString(fb.source, { rejectNonString: true, rejectControl: true });
+              var fbNameVal = readSafeString(fb.name, { rejectNonString: true, rejectControl: true });
+              if (fbRouteVal === null || fbSourceVal === null || fbNameVal === null) {
+                return { ok: false, error: '备用模型 route/source/name 含非法类型或控制字符，已拒绝导入' };
+              }
+              var fbRoute = fbRouteVal || fbSourceVal;
+              var fbName = fbSourceVal || fbNameVal || ('fallback-' + (fi + 1));
               targets.push({
                 role: 'fallback',
                 fallbackName: fbName,
@@ -2423,11 +3002,11 @@
           for (var ti = 0; ti < targets.length; ti++) {
             var t = targets[ti];
             var wantedSrc = normalizeSource(t.route || (t.model.indexOf('profile:magpie~') === 0 ? 'magpie' : 'own'), t.model);
-            var exactKey = makeTupleKey(wantedSrc, t.agent || '', t.model);
+            var targetAgent = t.agent || (wantedSrc === 'magpie' ? 'minimax' : '');
+            var exactKey = makeTupleKey(wantedSrc, targetAgent, t.model);
             var matched = byKey[exactKey] || null;
-            // Strict exact-source + exact-agent + exact-model match only!
-            // If agent is signed-out for own source, OR ANY catalog was provided and this exact tuple is missing -> mark unverified!
-            var isSignedOutOwn = Boolean(wantedSrc === 'own' && t.agent && signedOutAgents[t.agent]);
+            var isSignedOutOwn = Boolean(wantedSrc === 'own' && targetAgent && signedOutAgents[targetAgent]);
+            var magpieMeta = wantedSrc === 'magpie' ? (magpieCatalogModels[t.model] || null) : null;
             var binding = {
               reviewerId: rid,
               reviewerName: rname,
@@ -2435,14 +3014,62 @@
               fallbackName: t.fallbackName,
               fallbackIndex: t.fallbackIndex,
               source: wantedSrc,
-              agent: t.agent,
+              agent: targetAgent,
               model: t.model,
               route: t.route
             };
+            if (!matched && magpieMeta) {
+              var ph = magpiePlaceholderByModel[t.model] || null;
+              if (
+                ph &&
+                ph.isMagpiePlaceholder === true &&
+                !ph.enabled &&
+                !ph.reviewerId &&
+                (!ph.bindings || !ph.bindings.length) &&
+                ph.agent === 'minimax'
+              ) {
+                var oldPhKey = modelKey(ph);
+                if (byKey[oldPhKey] === ph) delete byKey[oldPhKey];
+                ph.agent = targetAgent;
+                delete ph.isMagpiePlaceholder;
+                var phInf = inferFamilyWithRank(t.model, ph.label, targetAgent, customFamilyAliases);
+                if (phInf.rank > ph._familyRank) {
+                  ph.family = phInf.family;
+                  ph._familyRank = phInf.rank;
+                }
+                byKey[modelKey(ph)] = ph;
+                delete magpiePlaceholderByModel[t.model];
+                matched = ph;
+              }
+            }
             if (matched && !isSignedOutOwn && !matched.unverified) {
+              if (wantedSrc === 'magpie') {
+                if (magpiePlaceholderByModel[t.model] === matched) {
+                  delete magpiePlaceholderByModel[t.model];
+                  delete matched.isMagpiePlaceholder;
+                } else if (targetAgent !== 'minimax') {
+                  var strayPh = magpiePlaceholderByModel[t.model] || null;
+                  if (
+                    strayPh &&
+                    strayPh !== matched &&
+                    strayPh.isMagpiePlaceholder === true &&
+                    strayPh.agent === 'minimax' &&
+                    !strayPh.enabled &&
+                    !strayPh.reviewerId &&
+                    (!strayPh.bindings || !strayPh.bindings.length)
+                  ) {
+                    var strayKey = modelKey(strayPh);
+                    if (byKey[strayKey] === strayPh) delete byKey[strayKey];
+                    var strayIdx = out.indexOf(strayPh);
+                    if (strayIdx !== -1) out.splice(strayIdx, 1);
+                    delete magpiePlaceholderByModel[t.model];
+                  }
+                }
+              }
               matched.enabled = true;
               if (rfam) {
                 matched.family = rfam;
+                matched._familyRank = FAMILY_RANK_EXPLICIT;
                 matched.explicitFamily = true;
               }
               if (rid && !matched.reviewerId) matched.reviewerId = rid;
@@ -2453,20 +3080,31 @@
                 matched.roleRank = t.fallbackIndex;
               }
             } else {
-              var needVerify = isSignedOutOwn || hasCatalogInput;
+              var needVerify = isSignedOutOwn || (magpieMeta ? false : hasCatalogInput);
+              var createdLabel = magpieMeta
+                ? magpieMeta.label
+                : (rname ? (t.model + (rid ? (' (@' + rid + ')') : '')) : t.model);
+              var revInf = inferFamilyWithRank(t.model, magpieMeta ? magpieMeta.label : rname, targetAgent, customFamilyAliases);
+              var createdExplicitFam = rfam || (magpieMeta && magpieMeta.explicitFamily ? magpieMeta.family : '');
+              var createdInfFam = (magpieMeta && magpieMeta._familyRank >= revInf.rank) ? magpieMeta.family : revInf.family;
+              var createdInfRank = (magpieMeta && magpieMeta._familyRank >= revInf.rank) ? magpieMeta._familyRank : revInf.rank;
               var created = pushCatalogModel({
                 source: wantedSrc,
                 route: t.route,
-                agent: t.agent,
+                agent: targetAgent,
                 model: t.model,
-                label: rname ? (t.model + (rid ? (' (@' + rid + ')') : '')) : t.model,
-                family: rfam || inferFamily(t.model, rname, t.agent, customFamilyAliases),
+                label: createdLabel,
+                family: createdExplicitFam,
+                _inferredFamily: createdInfFam,
+                _inferredFamilyRank: createdInfRank,
+                provider: magpieMeta ? magpieMeta.provider : '',
                 enabled: true,
                 unverified: needVerify,
                 priority: orderPos === 0 && t.fallbackIndex === 0,
                 reviewerId: rid,
                 reviewerName: rname
               });
+              if (hasError) return { ok: false, error: hasError };
               if (created) {
                 created.unverified = needVerify;
                 // Replace default binding with exact role/fallback binding
@@ -2516,6 +3154,16 @@
           if (a.priority !== b.priority) return a.priority ? -1 : 1;
           return a.seq - b.seq;
         });
+
+        // Strip internal temporary flags so returned models & persisted snapshots stay clean
+        for (var cleanIdx = 0; cleanIdx < out.length; cleanIdx++) {
+          if (hasOwn(out[cleanIdx], 'isMagpiePlaceholder')) {
+            delete out[cleanIdx].isMagpiePlaceholder;
+          }
+          if (hasOwn(out[cleanIdx], '_familyRank')) {
+            delete out[cleanIdx]._familyRank;
+          }
+        }
 
         return {
           ok: true,
@@ -2694,8 +3342,9 @@
           var ag = readSafeString(m.agent, { rejectNonString: true, rejectControl: true });
           var fam = readSafeString(m.family, { rejectNonString: true, rejectControl: true });
           var rid = readSafeString(m.reviewerId, { rejectNonString: true, rejectControl: true });
-          if (mId === null || !mId || ag === null || fam === null || rid === null) return null;
-          var src = normalizeSource(m.source, mId);
+          var rawSrcSnap = readSafeString(m.source, { rejectNonString: true, rejectControl: true });
+          if (mId === null || !mId || ag === null || fam === null || rid === null || rawSrcSnap === null) return null;
+          var src = normalizeSource(rawSrcSnap, mId);
           var lbl = readSafeString(m.label, { rejectControl: false }) || mId;
           var bindings = [];
           if (Array.isArray(m.bindings)) {
@@ -2705,17 +3354,20 @@
               var brid = readSafeString(b.reviewerId, { rejectNonString: true, rejectControl: true });
               var bm = readSafeString(b.model, { rejectNonString: true, rejectControl: true });
               var bag = readSafeString(b.agent, { rejectNonString: true, rejectControl: true });
-              if (brid === null || bm === null || bag === null) return null;
+              var bSrcRaw = readSafeString(b.source, { rejectNonString: true, rejectControl: true });
+              var bRouteRaw = readSafeString(b.route, { rejectNonString: true, rejectControl: true });
+              var bFbNameRaw = readSafeString(b.fallbackName, { rejectNonString: true, rejectControl: true });
+              if (brid === null || bm === null || bag === null || bSrcRaw === null || bRouteRaw === null || bFbNameRaw === null) return null;
               bindings.push({
                 reviewerId: brid,
                 reviewerName: readSafeString(b.reviewerName, { rejectControl: false }) || brid,
                 role: b.role === 'fallback' ? 'fallback' : 'primary',
-                fallbackName: readSafeString(b.fallbackName, { rejectControl: true }) || '',
+                fallbackName: bFbNameRaw || '',
                 fallbackIndex: typeof b.fallbackIndex === 'number' ? b.fallbackIndex : 0,
-                source: normalizeSource(b.source, bm || mId),
+                source: normalizeSource(bSrcRaw, bm || mId),
                 agent: bag,
                 model: bm || mId,
-                route: readSafeString(b.route, { rejectControl: true }) || null
+                route: bRouteRaw || null
               });
             }
           }

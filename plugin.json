@@ -1,6 +1,6 @@
 {
   "name": "multi-agent-project",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Mira multi-agent viewer & v0.6.1 skill with Google Drive + Gemini Web Task Mode sync. UI uses artifact:read only; 11 local scripts (cloud_drop.py; mirasim ui-cli, ~/.mirasim/).",
   "author": {
     "name": "aduhappy",
